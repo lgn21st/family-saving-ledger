@@ -9,11 +9,11 @@
 | 名称 | 是什么 | 怎么连 |
 | --- | --- | --- |
 | 开发库 | 远程 Docker 上的精简 Supabase（Postgres / GoTrue / Kong / PostgREST） | Tailscale MagicDNS；主机来自 `.env.local` 的 `VITE_SUPABASE_URL` |
-| production | 已 link 的云端 Supabase 项目 | `supabase db push --linked`；IPv4-only 用 Session Pooler |
+| production | 已 link 的云端 Supabase 项目 | `supabase db push --remote`；IPv4-only 用 Session Pooler |
 
-`supabase --local` 永远打本机 `127.0.0.1`，不要用来迁开发库。
-`scripts/lib/dev-db.sh` 在运行时用 MagicDNS 主机名替换 loopback，密码来自
-`supabase status`，不写文件。`supabase start` 和清镜像仍用 Docker context `remote`。
+Supabase CLI 3 的数据库命令默认指向本地栈。开发库脚本使用 `--remote=<数据库 URL>`，
+由 `scripts/lib/dev-db.sh` 在运行时用 MagicDNS 主机名替换 loopback，密码来自
+`supabase status`。
 
 操作前核对当前目录、目标环境、已 link 项目、`.env.local` 的 MagicDNS URL 和服务状态；
 启动 Supabase 或清镜像前核对 Docker context `remote`。
@@ -21,19 +21,14 @@
 
 ## 命令与脚本
 
-改脚本名或用法时，只改这一节和下面引用它的详细步骤。
-
 | 入口 | 作用 |
 | --- | --- |
 | `pnpm run db:start` | 在 Docker context `remote` 上启动精简栈 |
 | `pnpm run db:migrate` | 开发库增量 migration |
 | `pnpm run db:lint` | 开发库 schema lint |
 | `pnpm run test:db` | 开发库上回滚式业务风险和 API 权限测试 |
-| `scripts/run-on-remote-db.sh <supabase 子命令>` | 把任意 Supabase CLI 子命令接到开发库 URL |
 | `scripts/sync-production-to-dev.sh` | 用 production 业务数据覆盖开发库 |
 | `scripts/cleanup-remote-supabase-images.sh` | 删除开发机上未被容器引用的 Supabase 镜像 |
-
-前端门禁是 `pnpm run check`。动 schema 或账本语义时再加上 `test:db`、`db:lint` 和 `git diff --check`。
 
 ## Schema
 
@@ -52,21 +47,24 @@ pnpm run test:db
 pnpm run db:lint
 ```
 
+有待执行的开发库迁移时，在终端核对目标并确认。回滚测试使用 `--yes` 执行预定的测试 SQL。
+
 ## production
 
-始终先 dry-run：
+始终先 dry-run，核对目标和待执行的迁移。若设置了 `SUPABASE_PROJECT_ID`，
+裸 `--remote` 会使用它选择项目。
 
 ```bash
-supabase db push --linked --dry-run
-supabase db push --linked
+supabase db push --dry-run --remote
+supabase db push --remote
 ```
 
 直连项目 endpoint 通常要 IPv6。IPv4-only 从 Dashboard → Connect 复制 Session Pooler
 URL（端口 `5432`），用完即弃，不要保存或提交：
 
 ```bash
-supabase db push --db-url '<SESSION_POOLER_URL>' --dry-run
-supabase db push --db-url '<SESSION_POOLER_URL>'
+supabase db push --dry-run --remote='<SESSION_POOLER_URL>'
+supabase db push --remote='<SESSION_POOLER_URL>'
 ```
 
 ## Production 数据 → 开发库

@@ -12,4 +12,4 @@ cd "$_fsl_repo_root"
 }
 
 db_url="$(dev_db_url)"
-supabase "$@" --db-url "$db_url"
+supabase "$@" --remote="$db_url"

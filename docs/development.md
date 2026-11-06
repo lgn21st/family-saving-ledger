@@ -7,7 +7,7 @@
 - Node.js 24.20.0（LTS）、pnpm 10.34.6；`engines.node` 的 `24.x` 对齐 Vercel，
   本机 Node.js 版本由 `mise.toml` 固定，pnpm 版本仅由 `package.json` 的 `packageManager` 声明
 - TypeScript `~6.0.3`（TypeScript 7 尚不被当前 ESLint / Vue 工具链支持）
-- Supabase CLI、独立 Docker CLI
+- Supabase CLI 3.x、独立 Docker CLI
 - 本机与开发主机加入同一 Tailscale 网络并启用 MagicDNS
 - Docker context `remote` → `ssh://<REMOTE_SSH_ALIAS>`
 

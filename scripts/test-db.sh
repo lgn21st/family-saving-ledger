@@ -14,7 +14,7 @@ run_rollback_test() {
   local status
 
   set +e
-  output="$(supabase db query --db-url "$db_url" --file "$file" 2>&1)"
+  output="$(supabase db query --file "$file" --remote="$db_url" --yes 2>&1)"
   status=$?
   set -e
 
