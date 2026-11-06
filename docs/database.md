@@ -73,37 +73,19 @@ supabase db push --remote='<SESSION_POOLER_URL>'
 ./scripts/sync-production-to-dev.sh
 ```
 
-同步前先将 production 迁移到当前版本。覆盖前必须输入 `SYNC dev`。脚本会：导出并校验 production 五张业务表；启动精简栈；
-给开发库做 migration 和覆盖前备份；单事务导入；校验账本不变量。
-COPY 导入仍走开发库容器里的 `psql`（本机没有客户端）。
+同步前先将 production 迁移到当前版本。脚本按当前仓库记录的项目 ref 导出并校验
+production 五张业务表，然后启动精简栈并迁移开发库。覆盖前必须输入 `SYNC dev`，
+开发库原有业务数据会被替换且不会自动备份。
+清空、COPY 导入和账本校验在开发库容器的同一个事务中执行，任何一步失败都会回滚该事务。
 
 恢复或迁移后核对预期行数并验证账本不变量。
 
-备份在 gitignore 目录，含 PIN 和账本，不能提交或公开：
+生产导出保存在 gitignore 目录，含 PIN 和账本，不能提交或公开：
 
 ```text
 .local-backups/production-sync/production-YYYYMMDDTHHMMSSZ/
 ├── public-data.sql
-├── public-data.sql.sha256
-├── dev-before-sync.sql
-└── dev-before-sync.sql.sha256
-```
-
-回滚（会再次覆盖开发库）：
-
-```bash
-FSL_SYNC_DIR="$PWD/.local-backups/production-sync/production-YYYYMMDDTHHMMSSZ"
-(cd "$FSL_SYNC_DIR" && shasum -a 256 -c dev-before-sync.sql.sha256)
-
-docker exec supabase_db_family-saving-ledger psql -U postgres -d postgres \
-  -v ON_ERROR_STOP=1 \
-  -c 'TRUNCATE TABLE public.interest_log, public.transactions, public.accounts, public.app_users, public.settings CASCADE;'
-docker exec -i supabase_db_family-saving-ledger psql -U postgres -d postgres \
-  --single-transaction --set ON_ERROR_STOP=on \
-  --command 'SET session_replication_role = replica;' \
-  --file - < "$FSL_SYNC_DIR/dev-before-sync.sql"
-
-unset FSL_SYNC_DIR
+└── public-data.sql.sha256
 ```
 
 不要使用 `supabase stop --no-backup` 或 `docker system prune --volumes`。
