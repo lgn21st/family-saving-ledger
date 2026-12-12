@@ -25,10 +25,16 @@ done
 [[ -f supabase/.temp/project-ref ]] || die "当前仓库尚未 link 到 production Supabase 项目"
 production_ref="$(cat supabase/.temp/project-ref)"
 [[ "$production_ref" =~ ^[a-z0-9]{20}$ ]] || die "已 link 的项目 ref 格式不正确"
-[[ "$(docker context show)" == "remote" ]] || docker context use remote >/dev/null
-docker_endpoint="$(docker context inspect remote --format '{{.Endpoints.docker.Host}}')"
-[[ "$docker_endpoint" == ssh://* ]] \
-  || die "remote context 不是 SSH endpoint"
+# Pin both clients to the same local socket for this invocation.
+docker_endpoint="${DOCKER_HOST:-}"
+if [[ -n "${DOCKER_CONTEXT:-}" || -z "$docker_endpoint" ]]; then
+  docker_endpoint="$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')"
+fi
+[[ "$docker_endpoint" == unix:///* && -S "${docker_endpoint#unix://}" ]] \
+  || die "请先启动本机 Docker，并选择使用本机 Unix socket 的 context"
+unset DOCKER_CONTEXT
+export DOCKER_HOST="$docker_endpoint"
+docker info --format '{{.ServerVersion}}' >/dev/null
 
 mkdir -p "$backup_root"
 backup_root="$(cd "$backup_root" && pwd -P)"
@@ -62,10 +68,10 @@ expected_tables="$(printf '%s\n' "${APP_TABLES[@]}" | LC_ALL=C sort)"
 [[ "$actual_tables" == "$expected_tables" ]] || die "production dump 的业务表范围不符"
 shasum -a 256 "$production_dump" > "$production_dump.sha256"
 
-printf '2/3 启动并迁移远程开发库...\n'
+printf '2/3 启动并迁移本机开发库...\n'
 pnpm run db:start >/dev/null
-docker --context remote inspect "$DB_CONTAINER" >/dev/null 2>&1 || die "找不到 $DB_CONTAINER"
-FSL_DOCKER_CONTEXT=remote "$script_dir/run-on-remote-db.sh" migration up
+docker inspect "$DB_CONTAINER" >/dev/null 2>&1 || die "找不到 $DB_CONTAINER"
+pnpm run db:migrate
 
 printf '\n归档目录：%s\n' "$bundle_dir"
 read -r -p '输入 SYNC dev 以覆盖开发数据: ' confirmation
@@ -75,7 +81,7 @@ printf '3/3 单事务替换并校验开发库业务数据...\n'
 printf -v truncate_tables 'public.%s, ' "${APP_TABLES[@]}"
 truncate_sql="TRUNCATE TABLE ${truncate_tables%, } RESTART IDENTITY CASCADE;"
 validate_sql="$(cat "$script_dir/sql/validate-synced-ledger.sql")"
-docker --context remote exec -i "$DB_CONTAINER" psql -X -U postgres -d postgres \
+docker exec -i "$DB_CONTAINER" psql -X -U postgres -d postgres \
   --single-transaction --set ON_ERROR_STOP=on \
   --command "$truncate_sql" \
   --command 'SET LOCAL session_replication_role = replica;' \

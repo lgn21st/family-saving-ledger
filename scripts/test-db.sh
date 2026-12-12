@@ -2,9 +2,7 @@
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-source "$script_dir/lib/dev-db.sh"
-cd "$_fsl_repo_root"
-db_url="$(dev_db_url)"
+cd "$script_dir/.."
 
 run_rollback_test() {
   local file="$1"
@@ -14,7 +12,7 @@ run_rollback_test() {
   local status
 
   set +e
-  output="$(supabase db query --file "$file" --remote="$db_url" --yes 2>&1)"
+  output="$(supabase db query --file "$file" 2>&1)"
   status=$?
   set -e
 
