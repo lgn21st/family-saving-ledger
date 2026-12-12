@@ -9,10 +9,10 @@ export default defineConfig({
     tailwindcss(),
     vue(),
     VitePWA({
-      registerType: 'autoUpdate',
       injectRegister: false,
       includeAssets: ['icons/home-bank.svg', 'icons/apple-touch-icon.png', 'avatars/*.png'],
       strategies: 'injectManifest',
+      injectManifest: { rollupFormat: 'iife' },
       srcDir: 'src',
       filename: 'sw.ts',
       manifest: {
