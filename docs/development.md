@@ -4,22 +4,23 @@
 
 ## 工具链
 
-- Node.js 24.20.0（LTS）、pnpm 10.34.6；`engines.node` 的 `24.x` 对齐 Vercel，
-  本机 Node.js 版本由 `mise.toml` 固定，pnpm 版本仅由 `package.json` 的 `packageManager` 声明
-- TypeScript `~6.0.3`（TypeScript 7 尚不被当前 ESLint / Vue 工具链支持）
+- Node.js 26.x（LTS）、pnpm 12.29.0；本机通过全局 mise 配置选择 Node.js 26，
+  Vercel 使用 `package.json` 的 `engines.node`，pnpm 版本由 `packageManager` 声明
+- TypeScript `~6.0.3`，当前 Vue 类型检查与 `typescript-eslint` 仍需 TypeScript 6
 - Supabase CLI 3.x、独立 Docker CLI
 - macOS 本机 Docker runtime 使用 [Colima](https://github.com/abiosoft/colima)
 
 ```bash
 brew install colima    # 首次在 Mac 配置时
-mise install
+node --version          # 确认当前为 v26.x
 pnpm install --frozen-lockfile
 colima start
 docker context ls
 docker info --format '{{.Name}}'
 ```
 
-pnpm 使用已有的全局安装；未安装时可运行 `corepack enable pnpm` 启用。
+pnpm 使用项目声明的版本。需要调用该版本时，可用
+`npx --yes --package="$(node -p 'require("./package.json").packageManager')" -- pnpm`。
 启动 Supabase 前确认当前 daemon 是本机 Colima；旧的 `DOCKER_HOST`、`DOCKER_CONTEXT`
 可能覆盖当前 context。
 
@@ -63,17 +64,11 @@ pnpm run dev
 `main` 的发布状态在 GitHub 对应提交的 Vercel 状态及 Production deployment 中查看；
 验收时核对部署 SHA 与预期提交，再检查生产入口，不只检查构建完成状态。
 
-仓库的 `vercel.json` 固定 Vite、`dist/` 和以下安装、构建命令：
+仓库的 `vercel.json` 指定 Vite 和 `dist/`，安装与构建都通过 `npx` 调用
+`package.json` 的 `packageManager` 指定的 pnpm。安装执行 `pnpm install --frozen-lockfile`，
+构建执行 `pnpm run build`。依赖变更后运行 `pnpm install` 并一起提交 `pnpm-lock.yaml`。
 
-- 安装：`corepack pnpm install --frozen-lockfile`
-- 构建：`corepack pnpm run build`
-
-Corepack 按 `package.json` 的 `packageManager` 使用 pnpm 10.34.6；依赖版本统一由
-`pnpm-lock.yaml` 管理。依赖变更后运行 `pnpm install` 并一起提交锁文件。
-这避免自定义 `pnpm install` 命令选到 Vercel 镜像中的旧 pnpm，见
-[Vercel 包管理器文档](https://vercel.com/docs/package-managers)。
-
-Vercel 项目使用仓库根目录、Node.js `24.x`，在 Production / Preview 环境分别配置
+Vercel 项目使用仓库根目录，构建 Node.js 版本由 `engines.node` 指定为 `26.x`。在 Production / Preview 环境分别配置
 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_ANON_KEY`，指向对应的云端 Supabase；
 这些 Vite 环境变量在构建时嵌入前端，修改后需要重新部署。
 

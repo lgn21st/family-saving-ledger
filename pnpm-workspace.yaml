@@ -1,0 +1,5 @@
+# These build and test dependencies still declare older glob and minimatch majors.
+overrides:
+  'workbox-build@7.4.1>glob': ^15.0.3
+  'js-beautify@2.0.3>glob': ^15.0.3
+  'editorconfig@3.0.2>minimatch': ^11.0.12
