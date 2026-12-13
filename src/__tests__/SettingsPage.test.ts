@@ -13,6 +13,7 @@ describe("SettingsPage", () => {
       },
     });
     const user = userEvent.setup();
+    expect(screen.getByText(`构建版本 ${__BUILD_ID__}`)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "设置" })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "孩子管理" }),

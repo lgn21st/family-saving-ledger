@@ -32,11 +32,13 @@
     <div v-show="activeSection === 'accounts'">
       <slot name="accounts" />
     </div>
+    <footer class="mt-6 text-center text-xs text-slate-500">构建版本 {{ buildId }}</footer>
   </main>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+const buildId = __BUILD_ID__;
 type SettingsSection = "members" | "accounts";
 const props = withDefaults(defineProps<{ initialSection?: SettingsSection }>(), {
   initialSection: "members",
