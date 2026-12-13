@@ -10,6 +10,7 @@ import {
 export type ChartPoint = {
   date: Date;
   balance: number;
+  entries?: { id: string; note: string; amount: number }[];
 };
 
 export const useChartData = (params: {
@@ -41,7 +42,7 @@ export const useChartData = (params: {
 
     const accountTransactions = chartTransactions.value
       .filter(
-        (transaction) => transaction.account_id === selectedAccount.value?.id,
+        (transaction) => !transaction.is_void && transaction.account_id === selectedAccount.value?.id,
       )
       .map((transaction) => ({
         transaction,
@@ -60,15 +61,21 @@ export const useChartData = (params: {
       const date = addZonedDays(startDate, day, timeZone.value);
       const dayEnd = endOfZonedDay(date, timeZone.value);
 
+      const entries: NonNullable<ChartPoint["entries"]> = [];
       while (index < accountTransactions.length) {
         const entry = accountTransactions[index];
         if (!entry || entry.effectiveDate > dayEnd) break;
-        runningBalance += signedAmount(entry.transaction);
+        const amount = signedAmount(entry.transaction);
+        runningBalance += amount;
+        if (entry.effectiveDate >= date) {
+          entries.push({ id: entry.transaction.id, note: entry.transaction.note || "无备注", amount });
+        }
         index += 1;
       }
 
       points.push({
         date,
+        entries,
         balance: Number(runningBalance.toFixed(2)),
       });
     }

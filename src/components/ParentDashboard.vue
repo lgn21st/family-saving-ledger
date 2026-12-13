@@ -1,16 +1,16 @@
 <template>
   <main
-    id="main-content"
+    v-show="!hidden"
+    :id="hidden ? undefined : 'main-content'"
     tabindex="-1"
-    class="page-container min-h-0 flex-1 overflow-y-auto py-5 sm:py-7"
+    class="page-container min-h-0 flex-1 overflow-y-auto py-3 sm:py-6"
   >
     <div
-      class="space-y-5"
+      class="dashboard"
       :inert="showQuickTransaction || undefined"
       :aria-hidden="showQuickTransaction ? 'true' : undefined"
     >
       <LedgerNavigatorPanel
-        :currency-totals="currencyTotals"
         :child-users="childUsers"
         :selected-child-id="selectedChildId"
         :selected-child-name="selectedChildName"
@@ -26,6 +26,8 @@
 
       <AccountDetailPanel
         v-if="selectedAccount"
+        :time-zone="timeZone"
+        :balances="balances"
         :selected-account="selectedAccount"
         :chart-points="chartPoints"
         :paged-transactions="pagedTransactions"
@@ -45,26 +47,27 @@
       />
     </div>
 
-    <slot
-      v-if="showQuickTransaction"
-      name="entry"
-      :on-close="closeQuickTransaction"
-    />
+    <slot v-if="showQuickTransaction" name="entry" :on-close="closeQuickTransaction" />
   </main>
   <footer
+    v-if="selectedAccount || hasPendingWrite"
+    v-show="!hidden"
     class="entry-actionbar shrink-0 border-t border-slate-200 bg-white pt-3"
     :inert="showQuickTransaction || undefined"
     :aria-hidden="showQuickTransaction ? 'true' : undefined"
   >
-    <div class="page-container flex justify-end">
+    <div class="page-container flex justify-center lg:justify-end">
       <button
         ref="quickTransactionTrigger"
         type="button"
-        class="button-primary min-h-12 px-5"
+        class="button-primary min-h-12 w-full gap-2 text-base sm:max-w-sm lg:max-w-60"
         aria-haspopup="dialog"
         :aria-expanded="showQuickTransaction"
         @click="showQuickTransaction = true"
       >
+        <svg aria-hidden="true" class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 10h12M10 4v12" />
+        </svg>
         记一笔
       </button>
     </div>
@@ -76,7 +79,13 @@ import { nextTick, ref } from "vue";
 
 import AccountDetailPanel from "./AccountDetailPanel.vue";
 import LedgerNavigatorPanel from "./LedgerNavigatorPanel.vue";
-import type { Account, AppUser, Transaction, UpdateTransactionNoteInput, TransactionNoteResult } from "../types";
+import type {
+  Account,
+  AppUser,
+  Transaction,
+  UpdateTransactionNoteInput,
+  TransactionNoteResult,
+} from "../types";
 import type { AvatarOption } from "../config";
 import type { ChartPoint } from "../composables/useChartData";
 
@@ -90,9 +99,11 @@ const closeQuickTransaction = async () => {
 };
 
 defineProps<{
+  hidden?: boolean;
+  hasPendingWrite?: boolean;
+  timeZone?: string;
   childUsers: AppUser[];
   avatarOptions: AvatarOption[];
-  currencyTotals: Record<string, number>;
   formatAmount: (amount: number, currency: string) => string;
   selectedChildId: string | null;
   selectedChildName: string | null;

@@ -1,52 +1,28 @@
 <template>
-  <section class="surface-card flex min-h-[360px] flex-col p-5 sm:p-6" aria-labelledby="trend-title">
-    <div class="flex items-start justify-between gap-4">
-      <div>
-        <p class="section-kicker">余额变化</p>
-        <h3 id="trend-title" class="mt-1 section-title">近 30 天趋势</h3>
-        <p class="mt-1 text-sm text-slate-500">按日累计，清楚看到每次余额变化</p>
-      </div>
-      <span class="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">
-        {{ currency }}
-      </span>
+  <section class="surface-card px-4 pt-3 pb-1" aria-labelledby="trend-title">
+    <div class="flex flex-wrap items-center justify-between gap-1">
+      <h3 id="trend-title" class="text-sm font-semibold">近 30 天趋势</h3>
+      <span v-if="hasTrend" class="text-sm font-medium" :class="changeTone"
+        >余额变化 <strong>{{ formattedChange }}</strong> {{ currency }}</span
+      >
+      <span v-else>{{ currency }}</span>
     </div>
-
     <template v-if="hasTrend">
-      <dl class="mt-5 grid grid-cols-3 gap-2">
-        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-          <dt class="text-[11px] font-medium text-slate-500">本期变化</dt>
-          <dd :class="['numeric mt-1 truncate text-sm font-semibold', changeTone]">
-            {{ formattedChange }}
-          </dd>
-        </div>
-        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-          <dt class="text-[11px] font-medium text-slate-500">最高余额</dt>
-          <dd class="numeric mt-1 truncate text-sm font-semibold text-slate-800">
-            {{ formatBalance(maxBalance) }}
-          </dd>
-        </div>
-        <div class="rounded-xl bg-slate-50 px-3 py-2.5">
-          <dt class="text-[11px] font-medium text-slate-500">最低余额</dt>
-          <dd class="numeric mt-1 truncate text-sm font-semibold text-slate-800">
-            {{ formatBalance(minBalance) }}
-          </dd>
-        </div>
-      </dl>
-
-      <div class="mt-4 rounded-2xl border border-slate-100 bg-slate-50/80 px-3 pt-4 pb-3 sm:px-4">
+      <div class="mt-2">
         <svg
           viewBox="0 0 640 220"
-          class="block h-auto w-full"
+          class="block h-12 w-full sm:h-28"
+          preserveAspectRatio="none"
           role="img"
           :aria-label="chartDescription"
         >
           <defs>
             <linearGradient id="account-trend-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.28" />
-              <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.02" />
+              <stop offset="0%" stop-color="var(--color-brand-500)" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="var(--color-brand-500)" stop-opacity="0.02" />
             </linearGradient>
             <filter id="account-trend-dot-shadow" x="-100%" y="-100%" width="300%" height="300%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#4c1d95" flood-opacity="0.24" />
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="var(--color-brand-800)" flood-opacity="0.24" />
             </filter>
           </defs>
 
@@ -58,7 +34,7 @@
               x2="628"
               :y1="gridY"
               :y2="gridY"
-              stroke="#e2e8f0"
+              stroke="var(--color-slate-200)"
               stroke-width="1"
               stroke-dasharray="4 6"
             />
@@ -66,8 +42,8 @@
             <path
               :d="linePath"
               fill="none"
-              stroke="#7c3aed"
-              stroke-width="4"
+              stroke="var(--color-brand-500)"
+              stroke-width="2.5"
               stroke-linecap="round"
               stroke-linejoin="round"
               vector-effect="non-scaling-stroke"
@@ -77,46 +53,77 @@
               :cy="firstPlotPoint.y"
               r="5"
               fill="#ffffff"
-              stroke="#a78bfa"
+              stroke="var(--color-brand-500)"
               stroke-width="3"
             />
             <circle
               :cx="lastPlotPoint.x"
               :cy="lastPlotPoint.y"
               r="7"
-              fill="#7c3aed"
+              fill="var(--color-brand-500)"
               stroke="#ffffff"
-              stroke-width="4"
+              stroke-width="2.5"
               filter="url(#account-trend-dot-shadow)"
             />
           </g>
         </svg>
 
-        <div class="mt-1 flex items-center justify-between gap-4 text-xs text-slate-500">
-          <time :datetime="firstPoint.date.toISOString()">{{ formatDate(firstPoint.date) }}</time>
-          <span class="numeric font-semibold text-slate-700">
-            当前 {{ formatBalance(lastPoint.balance) }} {{ currency }}
-          </span>
-          <time :datetime="lastPoint.date.toISOString()">{{ formatDate(lastPoint.date) }}</time>
-        </div>
+        <details class="text-xs text-slate-600" @toggle="toggleDays">
+          <summary class="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+            <span>{{ formatDate(firstPoint.date) }} · {{ formatBalance(firstPoint.balance) }}</span>
+            <span>{{ formatDate(lastPoint.date) }} · {{ formatBalance(lastPoint.balance) }}</span>
+            <span class="font-semibold text-brand-700">每日明细</span>
+          </summary>
+          <div class="flex justify-between border-t border-slate-100 py-2">
+            <span
+              >最低 <b>{{ formatBalance(minBalance) }}</b></span
+            >
+            <span
+              >最高 <b>{{ formatBalance(maxBalance) }}</b></span
+            >
+          </div>
+          <ol
+            v-if="daysOpen"
+            class="max-h-64 divide-y divide-slate-100 overflow-auto overscroll-contain text-sm"
+            aria-label="每日余额与有效交易"
+          >
+            <li v-for="point in days" :key="point.date.getTime()">
+              <details>
+                <summary class="min-h-11 py-3">
+                  {{ formatDate(point.date) }} · 余额 {{ formatBalance(point.balance) }} {{ currency }} ·
+                  {{ point.entries?.length ?? 0 }} 笔
+                </summary>
+                <p v-if="!point.entries?.length" class="pb-3">当日没有有效交易。</p>
+                <p v-for="item in point.entries" :key="item.id" class="flex justify-between gap-2 pb-3">
+                  <span class="break-all">{{ item.note }}</span>
+                  <strong class="shrink-0"
+                    >{{ item.amount >= 0 ? "+" : "−" }}{{ formatBalance(Math.abs(item.amount)) }}
+                    {{ currency }}</strong
+                  >
+                </p>
+              </details>
+            </li>
+          </ol>
+        </details>
       </div>
     </template>
 
-    <div v-else class="mt-6 flex min-h-48 flex-1 items-center justify-center rounded-2xl bg-slate-50 p-4">
+    <div v-else class="mt-2 flex flex-1 items-center justify-center rounded-2xl bg-slate-50 p-4">
       <div class="text-center">
         <p class="text-sm font-medium text-slate-600">暂无数据</p>
-        <p class="mt-1 text-xs text-slate-400">近 30 天没有新的交易。</p>
+        <p class="mt-1 text-xs text-slate-400">暂时无法显示近 30 天的余额。</p>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import type { ChartPoint } from "../composables/useChartData";
 
 const props = defineProps<{
+  timeZone?: string;
   chartPoints: ChartPoint[];
   currency: string;
 }>();
@@ -126,12 +133,15 @@ type PlotPoint = ChartPoint & {
   y: number;
 };
 
+const daysOpen = ref(false);
+const toggleDays = (event: Event) => {
+  daysOpen.value = (event.currentTarget as HTMLDetailsElement).open;
+};
+const days = computed(() => [...props.chartPoints].reverse());
 const gridLines = [24, 108, 192];
 const hasTrend = computed(() => props.chartPoints.length >= 2);
 const firstPoint = computed(() => props.chartPoints[0] ?? { date: new Date(), balance: 0 });
-const lastPoint = computed(
-  () => props.chartPoints[props.chartPoints.length - 1] ?? firstPoint.value,
-);
+const lastPoint = computed(() => props.chartPoints[props.chartPoints.length - 1] ?? firstPoint.value);
 const balances = computed(() => props.chartPoints.map((point) => point.balance));
 const minBalance = computed(() => Math.min(...balances.value));
 const maxBalance = computed(() => Math.max(...balances.value));
@@ -149,9 +159,7 @@ const plotPoints = computed<PlotPoint[]>(() => {
 });
 
 const firstPlotPoint = computed(() => plotPoints.value[0] ?? { x: 12, y: 108 });
-const lastPlotPoint = computed(
-  () => plotPoints.value[plotPoints.value.length - 1] ?? firstPlotPoint.value,
-);
+const lastPlotPoint = computed(() => plotPoints.value[plotPoints.value.length - 1] ?? firstPlotPoint.value);
 const linePath = computed(() => {
   const [first, ...rest] = plotPoints.value;
   if (!first) return "";
@@ -169,12 +177,16 @@ const amountFormatter = new Intl.NumberFormat("zh-CN", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const dateFormatter = new Intl.DateTimeFormat("zh-CN", {
-  month: "numeric",
-  day: "numeric",
-});
+const dateFormatter = computed(
+  () =>
+    new Intl.DateTimeFormat("zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: props.timeZone,
+    }),
+);
 const formatBalance = (value: number) => amountFormatter.format(value);
-const formatDate = (value: Date) => dateFormatter.format(value);
+const formatDate = (value: Date) => dateFormatter.value.format(value);
 const formattedChange = computed(() => {
   const sign = balanceChange.value > 0 ? "+" : balanceChange.value < 0 ? "−" : "";
   return `${sign}${formatBalance(Math.abs(balanceChange.value))}`;

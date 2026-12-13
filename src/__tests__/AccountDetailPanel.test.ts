@@ -68,11 +68,13 @@ describe("AccountDetailPanel", () => {
     });
 
     expect(screen.getByRole("heading", { name: "近 30 天趋势" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "交易记录" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "最近交易" })).toBeTruthy();
     expect(screen.queryByText("新增/扣减")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     await user.type(screen.getByRole("searchbox", { name: "搜索交易" }), "不会匹配");
     expect(screen.getByText("没有匹配的交易")).toBeTruthy();
     await rerender({ selectedAccount: accountFixture({ id: "acc-2", name: "教育金", currency: "CNY" }) });
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     expect(screen.getByRole("searchbox")).toHaveValue("");
     expect(screen.getByText("备注")).toBeTruthy();
   });
@@ -122,6 +124,7 @@ describe("AccountDetailPanel", () => {
 
     expect(screen.queryByText("零钱")).toBeNull();
     expect(screen.queryByRole("button", { name: /^更多操作：/ })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     await user.click(screen.getByRole("button", { name: "加载更多" }));
     expect(onLoadMore).toHaveBeenCalled();
   });

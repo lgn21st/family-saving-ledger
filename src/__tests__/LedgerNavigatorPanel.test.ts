@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import LedgerNavigatorPanel from "../components/LedgerNavigatorPanel.vue";
 
 describe("LedgerNavigatorPanel", () => {
-  it("switches accounts and keeps the current balance separate from family totals", async () => {
+  it("shows each account balance once and switches accounts", async () => {
     const user = userEvent.setup();
     const onSelectChild = vi.fn();
     const onSelectAccount = vi.fn();
@@ -20,7 +20,6 @@ describe("LedgerNavigatorPanel", () => {
 
     const { rerender } = render(LedgerNavigatorPanel, {
       props: {
-        currencyTotals: { CNY: 120, SGD: 30 },
         childUsers: [
           { id: "child-1", name: "茉莉", role: "child" },
           { id: "child-2", name: "茉茉", role: "child" },
@@ -38,21 +37,19 @@ describe("LedgerNavigatorPanel", () => {
       },
     });
 
-    expect(screen.getByRole("heading", { name: "家庭资产" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "选择孩子" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "茉莉的账户" })).toBeTruthy();
-    expect(screen.getByText("当前余额")).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "茉莉的账户" })).toHaveValue("acc-1");
-    expect(screen.getAllByText("120.00 CNY")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /零花钱/, pressed: true })).toBeVisible();
+    expect(screen.getAllByText("120.00 CNY")).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: /茉茉/ }));
     expect(onSelectChild).toHaveBeenCalledWith("child-2");
-    await user.selectOptions(screen.getByRole("combobox", { name: "茉莉的账户" }), "acc-2");
+    await user.click(screen.getByRole("button", { name: /旅行基金/ }));
     expect(onSelectAccount).toHaveBeenCalledWith("acc-2");
     await rerender({ selectedAccountId: "acc-2" });
     expect(screen.getByRole("status")).toHaveTextContent("当前账户：茉莉 · 旅行基金，余额30.00 SGD");
     expect(screen.getAllByText("120.00 CNY")).toHaveLength(1);
-    expect(screen.getAllByText("30.00 SGD")).toHaveLength(2);
+    expect(screen.getAllByText("30.00 SGD")).toHaveLength(1);
     await rerender({
       selectedChildId: "child-2",
       selectedChildName: "茉茉",
@@ -60,7 +57,7 @@ describe("LedgerNavigatorPanel", () => {
       selectedAccountId: "acc-3",
       balances: { "acc-3": 80 },
     });
-    expect(screen.getByRole("combobox", { name: "茉茉的账户" })).toHaveValue("acc-3");
+    expect(screen.getByRole("button", { name: /文具储蓄/, pressed: true })).toBeVisible();
     expect(screen.getByRole("status")).toHaveTextContent("当前账户：茉茉 · 文具储蓄，余额80.00 CNY");
   });
 
@@ -69,7 +66,6 @@ describe("LedgerNavigatorPanel", () => {
     const onOpenSettings = vi.fn();
     const { rerender } = render(LedgerNavigatorPanel, {
       props: {
-        currencyTotals: {},
         childUsers: [],
         selectedChildId: null,
         selectedChildName: null,

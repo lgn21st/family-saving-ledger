@@ -28,12 +28,14 @@ describe("ChildAccountNavigatorPanel", () => {
     });
 
     expect(screen.getAllByText("120.00 CNY")).toHaveLength(2);
-    expect(screen.getByText("30.00 SGD")).toBeTruthy();
+    expect(screen.getAllByText("30.00 SGD")).toHaveLength(2);
     expect(screen.getByText("本月比月初多 34.00 CNY")).toBeTruthy();
-    expect(screen.getByText("45.00 CNY")).toBeTruthy();
-    expect(screen.getByText("12.00 CNY")).toBeTruthy();
+    expect(screen.getByText("40.00 CNY")).toBeTruthy();
+    expect(screen.getByText("10.00 CNY")).toBeTruthy();
     expect(screen.getByText("1.00 CNY")).toBeTruthy();
-    await user.selectOptions(screen.getByRole("combobox", { name: "选择账户" }), "sgd");
+    expect(screen.getByText("5.00 CNY")).toBeVisible();
+    expect(screen.getByText("2.00 CNY")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /旅行金/ }));
     expect(onSelectAccount).toHaveBeenCalledWith("sgd");
   });
 

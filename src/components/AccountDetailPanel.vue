@@ -1,8 +1,16 @@
 <template>
-  <div v-if="selectedAccount" class="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] xl:items-start">
+  <div v-if="selectedAccount" class="min-w-0 space-y-3">
+    <h2 class="sr-only lg:not-sr-only lg:font-semibold">{{ selectedAccount.name }} · 账户明细</h2>
+    <AccountTrendCard
+      :key="`trend-${selectedAccount.id}`"
+      :time-zone="timeZone"
+      :chart-points="chartPoints"
+      :currency="selectedAccount.currency"
+    />
     <TransactionsList
       :key="selectedAccount.id"
-      class="xl:order-2"
+      :time-zone="timeZone"
+      :balances="balances"
       :transactions="pagedTransactions"
       :has-more="hasMoreTransactions"
       :loading="transactionLoading"
@@ -11,14 +19,13 @@
       :format-signed-amount="formatSignedAmount"
       :transaction-tone="transactionTone"
       :get-transaction-note="getTransactionNote"
-      :get-transaction-context="getTransactionContext"
+      :get-transaction-context="getTransactionContext ?? (() => selectedAccount?.name ?? '')"
       :format-timestamp="formatTimestamp"
       :on-update-note="onUpdateNote"
       :on-load-more="onLoadMore"
       :on-load-all="onLoadAll"
       :on-void-transaction="onVoidTransaction"
     />
-    <AccountTrendCard class="xl:order-1" :chart-points="chartPoints" :currency="selectedAccount.currency" />
   </div>
   <p v-else class="surface-card p-8 text-center text-sm text-slate-500">暂无账户。</p>
 </template>
@@ -30,6 +37,8 @@ import type { Account, Transaction, UpdateTransactionNoteInput, TransactionNoteR
 import type { ChartPoint } from "../composables/useChartData";
 
 defineProps<{
+  balances?: Record<string, number>;
+  timeZone?: string;
   selectedAccount: Account | null;
   chartPoints: ChartPoint[];
   pagedTransactions: Transaction[];

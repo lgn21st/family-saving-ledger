@@ -5,6 +5,15 @@ import { describe, expect, it } from "vitest";
 import { useTransactionDisplay } from "../composables/useTransactionDisplay";
 
 describe("useTransactionDisplay", () => {
+  it("uses the ledger timezone across month boundaries", () => {
+    const timeZone = ref("Asia/Singapore");
+    const { formatTimestamp } = useTransactionDisplay({ accounts: ref([]), childUsers: ref([]), timeZone });
+    const stamp = "2026-01-31T16:05:00Z";
+    expect(formatTimestamp(stamp)).toBe("2026/02/01 00:05");
+    timeZone.value = "UTC";
+    expect(formatTimestamp(stamp)).toBe("2026/01/31 16:05");
+  });
+
   it("formats signed amounts and tones based on direction", () => {
     const { formatSignedAmount, transactionTone } = useTransactionDisplay({
       accounts: ref([]),

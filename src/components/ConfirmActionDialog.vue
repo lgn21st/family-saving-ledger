@@ -2,7 +2,7 @@
   <Teleport to="body">
   <div
     ref="dialogElement"
-    class="fixed inset-0 z-[90] flex items-center justify-center overscroll-contain bg-slate-950/55 px-4 backdrop-blur-sm"
+    class="fixed inset-0 z-[90] flex items-end sm:items-center justify-center overscroll-contain bg-slate-950/55 sm:px-4 backdrop-blur-sm"
     role="dialog"
     tabindex="-1"
     :aria-busy="isBusy"
@@ -12,7 +12,7 @@
     @click.self="requestCancel"
     @keydown="handleKeydown"
   >
-    <section class="max-h-[90dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-white p-6 shadow-2xl">
+    <section class="max-h-[90dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white p-6 sheet-footer shadow-2xl">
       <p class="section-kicker" :class="tone === 'danger' ? 'text-rose-600' : 'text-brand-700'">
         {{ kicker }}
       </p>
@@ -22,11 +22,13 @@
       </p>
       <p v-if="detail" class="mt-2 text-sm leading-6 text-slate-500">{{ detail }}</p>
       <div v-if="$slots.default" :id="`${descriptionId}-details`"><slot /></div>
+      <slot name="actions" />
       <div class="mt-6 grid grid-cols-2 gap-3">
-        <button ref="cancelButton" type="button" class="button-secondary min-h-11" :disabled="isBusy" @click="requestCancel">
-          取消
+        <button ref="cancelButton" type="button" class="button-secondary min-h-11" :class="{ 'col-span-2': !confirmLabel }" :disabled="isBusy" @click="requestCancel">
+          {{ confirmLabel ? "取消" : "关闭" }}
         </button>
         <button
+          v-if="confirmLabel"
           type="button"
           class="min-h-11 rounded-2xl px-4 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
           :class="tone === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-700 hover:bg-brand-800'"
@@ -51,15 +53,17 @@ const props = withDefaults(defineProps<{
   title: string;
   description: string;
   detail?: string;
-  confirmLabel: string;
+  confirmLabel?: string;
   tone?: "danger" | "primary";
   loading?: boolean;
   confirmDisabled?: boolean;
   busyLabel?: string;
   focusInput?: boolean;
   onCancel: () => void;
-  onConfirm: () => void | Promise<void>;
+  onConfirm?: () => void | Promise<void>;
 }>(), {
+  confirmLabel: "",
+  onConfirm: undefined,
   kicker: "请确认",
   detail: "",
   tone: "danger",
@@ -78,7 +82,7 @@ const confirm = async () => {
   if (isBusy.value || props.confirmDisabled) return;
   confirming.value = true;
   try {
-    await props.onConfirm();
+    await props.onConfirm?.();
   } finally {
     confirming.value = false;
   }

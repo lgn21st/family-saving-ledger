@@ -43,10 +43,7 @@ export const useLedgerApp = () => {
     accounts: data.accounts,
     childUsers: data.childUsers,
   });
-  const currency = useCurrency({
-    accounts: data.accounts,
-    balances: data.balances,
-  });
+  const currency = useCurrency(data.accounts);
   const onChanged = async (change: LedgerChange) => {
     const actor = user.value;
     await data.refresh(change);
@@ -219,6 +216,7 @@ export const useLedgerApp = () => {
     ...selection,
     ...currency,
     ...history,
+    ledgerTimeZone: data.ledgerTimeZone,
     avatarOptions,
     childUsers: data.childUsers,
     loginUsers: data.loginUsers,

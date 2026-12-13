@@ -43,6 +43,8 @@ describe("useChartData", () => {
 
     expect(chartPoints.value).toHaveLength(30);
     expect(chartPoints.value[0]?.balance).toBe(100);
+    expect(chartPoints.value[4]?.entries?.map(item => item.amount)).toEqual([10]);
+    expect(chartPoints.value[9]?.entries?.map(item => item.amount)).toEqual([-5]);
     expect(chartPoints.value[5]?.balance).toBe(110);
     expect(chartPoints.value[10]?.balance).toBe(105);
     expect(chartPoints.value[29]?.balance).toBe(105);
@@ -56,6 +58,7 @@ describe("useChartData", () => {
       signedAmount: (transaction) => transaction.amount, timeZone: ref("Asia/Singapore"),
     });
     expect(chartPoints.value).toHaveLength(30);
+    expect(chartPoints.value[0]?.entries).toEqual([]);
     expect(chartPoints.value.every(point => point.balance === 110)).toBe(true);
   });
 

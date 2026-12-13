@@ -136,7 +136,7 @@ export const useAccountHistory = (
 
   return {
     ...display,
-    chartPoints,
+    chartPoints: computed(() => pages.chartReady.value ? chartPoints.value : []),
     monthChanges,
     pagedTransactions: computed(() =>
       pages.transactions.value.filter(

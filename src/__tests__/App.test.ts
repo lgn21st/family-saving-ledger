@@ -756,10 +756,7 @@ const selectAccount = async (
     .closest("section");
   expect(navigator).not.toBeNull();
 
-  await user.selectOptions(
-    within(navigator as HTMLElement).getByRole("combobox"),
-    within(navigator as HTMLElement).getByRole("option", { name: new RegExp(name) }),
-  );
+  await user.click(within(navigator as HTMLElement).getByRole("button", { name: new RegExp(name) }));
 
   return navigator as HTMLElement;
 };
@@ -792,7 +789,8 @@ describe("Home Bank UI", () => {
     it("refreshes on resume and reconnect without losing selection or search, and stops after logout or unmount", async () => {
       const { unmount, reward, secondReward } = await openLedger();
       const user = userEvent.setup();
-      await user.selectOptions(screen.getByRole("combobox", { name: "选择账户" }), "acc-2");
+      await user.click(screen.getByRole("button", { name: /旅行/ }));
+      await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
       await user.type(screen.getByRole("searchbox", { name: "搜索交易" }), "新的");
       const from = vi.spyOn(supabaseMock.supabase, "from");
       let hidden = true;
@@ -808,7 +806,7 @@ describe("Home Bank UI", () => {
       expect(await screen.findByText("本月比月初多 10.00 CNY")).toBeVisible();
       expect(await screen.findByText("新的奖励")).toBeVisible();
       expect(from.mock.calls.filter(([table]) => table === "accounts")).toHaveLength(1);
-      expect(screen.getByRole("combobox", { name: "选择账户" })).toHaveValue("acc-2");
+      expect(screen.getByRole("button", { name: /旅行/, pressed: true })).toBeVisible();
       expect(screen.getByRole("searchbox", { name: "搜索交易" })).toHaveValue("新的");
       await user.click(screen.getByRole("button", { name: "退出" }));
       from.mockClear();
@@ -983,7 +981,7 @@ describe("Home Bank UI", () => {
     expect(screen.getByText("账本时区加载失败，暂时使用默认时区。")).toBeVisible();
   });
 
-  it("opens each page at the top while preserving the selected account", async () => {
+  it("preserves the ledger scroll position and selected account across settings", async () => {
     loadMockData({
       app_users: [
         { id: "parent", name: "爸爸", role: "parent", pin: "1234" },
@@ -1002,8 +1000,19 @@ describe("Home Bank UI", () => {
     expect(settings.scrollTop).toBe(0);
     settings.scrollTop = 200;
     await user.click(screen.getByRole("button", { name: "返回账本" }));
-    expect(screen.getByRole("main").scrollTop).toBe(0);
-    expect(screen.getByRole("combobox", { name: "小乐的账户" })).toHaveValue("acc-1");
+    expect(screen.getByRole("main").scrollTop).toBe(400);
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(footer.getAllByRole("button")).toHaveLength(1);
+    expect(footer.getByRole("button", { name: "记一笔" })).toBeVisible();
+    expect(footer.queryByText(/零花钱/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "打开设置" }));
+    await user.click(screen.getByRole("button", { name: "账户" }));
+    expect(screen.getByRole("heading", { name: "账户列表" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "成员" }));
+    await user.click(screen.getByRole("button", { name: "管理账户" }));
+    expect(screen.getByRole("button", { name: "账户" })).toHaveAttribute("aria-current", "page");
+    await user.click(screen.getByRole("button", { name: "返回账本" }));
+    expect(screen.getByRole("button", { name: /零花钱/, pressed: true })).toBeVisible();
   });
 
   it("shows validation when PIN length is invalid", async () => {
@@ -1099,9 +1108,7 @@ describe("Home Bank UI", () => {
     expect(
       await screen.findByRole("heading", { name: "选择孩子" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "家庭资产" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/家庭资产/)).toBeNull();
     const childList = screen
       .getByRole("heading", { name: "选择孩子" })
       .closest("section");
@@ -1167,6 +1174,7 @@ describe("Home Bank UI", () => {
     await loginAs(user, "爸爸", "1234");
     await selectChild(user, "小女儿");
     await selectAccount(user, "零花钱");
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     await user.click(await screen.findByRole("button", { name: "加载更多" }));
     await screen.findByText("奖励记录0");
     await user.type(screen.getByRole("searchbox"), "奖励记录0");
@@ -1178,7 +1186,7 @@ describe("Home Bank UI", () => {
     await user.click(screen.getByRole("button", { name: "保存" }));
     expect(await screen.findByText("奖励记录0（已更正）")).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toHaveValue("奖励记录0");
-    expect(screen.getByText("12 笔已加载")).toBeInTheDocument();
+    expect(screen.getByText("共 12 笔")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(from).not.toHaveBeenCalled();
     expect(screen.queryByText("已修改")).toBeNull();
@@ -1231,8 +1239,9 @@ describe("Home Bank UI", () => {
 
     expect(await screen.findByText("可作废存款")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^更多操作：/ }));
-    await user.click(screen.getByRole("button", { name: "撤销交易" }));
-    await user.click(screen.getByRole("button", { name: "确认撤销" }));
+    await user.click(screen.getByRole("button", { name: "作废交易" }));
+    expect(screen.getByText("20.00 → 0.00 CNY")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "确认作废" }));
 
     expect(await screen.findByText("已作废")).toBeInTheDocument();
   });
@@ -1555,7 +1564,7 @@ describe("Home Bank UI", () => {
 
     expect(screen.queryByRole("button", { name: "记一笔" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^更多操作/ })).not.toBeInTheDocument();
-    expect(await screen.findByRole("combobox", { name: "选择账户" })).toHaveValue("acc-1");
+    expect(await screen.findByRole("button", { name: /大女儿-日常/, pressed: true })).toBeVisible();
     expect(screen.getByText("家务奖励")).toBeInTheDocument();
   });
 
@@ -1569,7 +1578,9 @@ describe("Home Bank UI", () => {
     const user = userEvent.setup();
     await loginAs(user, "小乐", "1111");
     expect(await screen.findByText("本月比月初多 15.00 CNY")).toBeInTheDocument();
-    expect(screen.getByText("10 笔已加载")).toBeInTheDocument();
+    expect(screen.getAllByText("奖励")).toHaveLength(4);
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
+    expect(screen.getByText("已加载 10 笔")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^更多操作/ })).toBeNull();
   });
 
@@ -1613,7 +1624,7 @@ describe("Home Bank UI", () => {
     await user.type(screen.getByPlaceholderText("PIN"), "1111");
     await user.click(screen.getByRole("button", { name: "登录 小朋友" }));
 
-    expect(await screen.findByRole("combobox", { name: "选择账户" })).toHaveValue("acc-1");
+    expect(await screen.findByRole("button", { name: /利息账户/, pressed: true })).toBeVisible();
 
     expect(
       await screen.findByText("利息", { selector: "span" }),
@@ -1663,6 +1674,7 @@ describe("Home Bank UI", () => {
     await selectChild(user, "小女儿");
     await selectAccount(user, "零花钱");
 
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     expect(screen.queryByText("记录-5")).not.toBeInTheDocument();
     expect(await screen.findByText("记录-15")).toBeInTheDocument();
 

@@ -76,7 +76,8 @@ describe("ChildDashboard", () => {
 
     expect(screen.getByRole("heading", { name: "我的储蓄" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "全部账户" })).toBeTruthy();
-    await user.selectOptions(screen.getByRole("combobox", { name: "选择账户" }), "acc-1");
+    await user.click(screen.getByRole("button", { name: /零钱/ }));
+    await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     expect(onSelectAccount).toHaveBeenCalledWith("acc-1");
 
     await user.click(screen.getByRole("button", { name: "加载更多" }));

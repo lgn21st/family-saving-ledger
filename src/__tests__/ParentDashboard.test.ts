@@ -17,11 +17,10 @@ describe("ParentDashboard", () => {
     const user = userEvent.setup();
     const onOpenSettings = vi.fn();
 
-    render(ParentDashboard, {
+    const { rerender } = render(ParentDashboard, {
       props: {
         childUsers: [],
         avatarOptions: [],
-        currencyTotals: {},
         formatAmount: (amount: number, currency: string) =>
           `${amount.toFixed(2)} ${currency}`,
         selectedChildId: null,
@@ -53,5 +52,8 @@ describe("ParentDashboard", () => {
     expect(screen.queryByText("孩子管理")).toBeNull();
     await user.click(screen.getByRole("button", { name: "前往设置添加孩子" }));
     expect(onOpenSettings).toHaveBeenCalledWith("members");
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    await rerender({ hasPendingWrite: true });
+    expect(screen.getByRole("button", { name: "记一笔" })).toBeVisible();
   });
 });

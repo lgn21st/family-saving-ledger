@@ -1,7 +1,8 @@
-import type { Ref } from "vue";
+import { computed, type Ref } from "vue";
 import type { Account, AppUser, Transaction, TransactionType } from "../types";
 
 export const useTransactionDisplay = (params: {
+  timeZone?: Ref<string>;
   accounts: Ref<Account[]>;
   childUsers: Ref<AppUser[]>;
 }) => {
@@ -35,9 +36,11 @@ export const useTransactionDisplay = (params: {
     return `${sign}${Math.abs(amount).toFixed(2)} ${transaction.currency}`;
   };
 
-  const formatTimestamp = (value: string) => {
-    return new Date(value).toLocaleString();
-  };
+  const formatter = computed(() => new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    hourCycle: "h23", timeZone: params.timeZone?.value,
+  }));
+  const formatTimestamp = (value: string) => formatter.value.format(new Date(value));
 
   const accountLabel = (id: string) => {
     const account = accounts.value.find((entry) => entry.id === id);

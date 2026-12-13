@@ -40,10 +40,11 @@
     </SettingsPage>
 
     <ParentDashboard
-      v-else-if="user.role === 'parent'"
+      v-if="user.role === 'parent'"
+      :hidden="showSettings"
+      :has-pending-write="Boolean(entry.pendingWrite.value)"
       :child-users="childUsers"
       :avatar-options="avatarOptions"
-      :currency-totals="currencyTotals"
       :format-amount="formatAmount"
       :selected-child-id="selectedChildId"
       :selected-child-name="selectedChild?.name ?? null"
@@ -55,6 +56,7 @@
       :on-open-settings="openSettings"
       :selected-account="selectedAccount"
       :can-edit="canEdit"
+      :time-zone="ledgerTimeZone"
       :chart-points="chartPoints"
       :paged-transactions="pagedTransactions"
       :has-more-transactions="hasMoreTransactions"
@@ -83,6 +85,7 @@
       :balances="balances"
       :format-amount="formatAmount"
       :on-select-account="selectAccount"
+      :time-zone="ledgerTimeZone"
       :chart-points="chartPoints"
       :month-changes="monthChanges"
       :paged-transactions="pagedTransactions"
@@ -136,7 +139,6 @@ const {
   statusTone,
   clearStatus,
   childUsers,
-  currencyTotals,
   formatAmount,
   selectedChildId,
   selectedChild,
@@ -146,6 +148,7 @@ const {
   balances,
   selectAccount,
   selectedAccount,
+  ledgerTimeZone,
   chartPoints,
   monthChanges,
   pagedTransactions,

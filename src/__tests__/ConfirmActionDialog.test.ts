@@ -5,8 +5,8 @@ import ConfirmActionDialog from "../components/ConfirmActionDialog.vue";
 
 const dialogProps = () => ({
   titleId: "confirm-title", descriptionId: "confirm-description",
-  title: "撤销这笔交易？", description: "交易会标记为已作废。",
-  confirmLabel: "确认撤销", onCancel: vi.fn(), onConfirm: vi.fn(),
+  title: "作废这笔交易？", description: "交易会标记为已作废。",
+  confirmLabel: "确认作废", onCancel: vi.fn(), onConfirm: vi.fn(),
 });
 
 describe("ConfirmActionDialog", () => {
@@ -16,7 +16,7 @@ describe("ConfirmActionDialog", () => {
     const props = dialogProps();
     props.onConfirm = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
     render(ConfirmActionDialog, { props });
-    await user.click(screen.getByRole("button", { name: "确认撤销" }));
+    await user.click(screen.getByRole("button", { name: "确认作废" }));
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-busy", "true");
     await user.click(screen.getByRole("dialog"));
     await user.keyboard("{Escape}{Tab}{Enter}");
