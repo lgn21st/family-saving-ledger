@@ -1,60 +1,19 @@
 <template>
-  <main
-    id="main-content"
-    class="relative flex min-h-screen items-start overflow-hidden bg-brand-100 px-4 py-6 text-slate-950 sm:px-6 lg:items-center lg:py-16"
-  >
-    <div
-      class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,199,214,0.88),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(190,234,217,0.92),transparent_40%),linear-gradient(135deg,#fff8f1_0%,#eee5ff_56%,#e9f8f3_100%)]"
-      aria-hidden="true"
-    />
-    <div
-      class="relative mx-auto grid w-full max-w-6xl items-center gap-6 lg:grid-cols-[0.88fr_1.12fr] lg:gap-16"
-    >
-      <section class="max-w-xl text-center lg:text-left">
-        <p class="section-kicker text-brand-700">Family Saving Ledger</p>
-        <h1
-          class="mt-2 text-balance text-2xl font-semibold tracking-[-0.04em] text-slate-950 sm:mt-4 sm:text-5xl lg:text-6xl"
-        >
-          让每一笔储蓄，都变成看得见的成长
-        </h1>
-        <p class="mt-5 hidden text-pretty text-base leading-7 text-slate-600 sm:text-lg lg:block">
-          家长负责记录，孩子随时查看。余额、转账和每月利息，都在一个清晰的家庭账本里。
-        </p>
-        <div
-          class="mx-auto mt-8 hidden max-w-md grid-cols-3 gap-3 text-left lg:mx-0 lg:grid"
-        >
-          <div class="rounded-2xl border border-white/70 bg-white/55 p-3 shadow-sm backdrop-blur-sm">
-            <p class="text-sm font-semibold text-slate-800">共同管理</p>
-            <p class="mt-1 text-xs leading-5 text-slate-600">家长记账</p>
-          </div>
-          <div class="rounded-2xl border border-white/70 bg-white/55 p-3 shadow-sm backdrop-blur-sm">
-            <p class="text-sm font-semibold text-slate-800">清晰可见</p>
-            <p class="mt-1 text-xs leading-5 text-slate-600">孩子只读</p>
-          </div>
-          <div class="rounded-2xl border border-white/70 bg-white/55 p-3 shadow-sm backdrop-blur-sm">
-            <p class="text-sm font-semibold text-slate-800">持续成长</p>
-            <p class="mt-1 text-xs leading-5 text-slate-600">按月结息</p>
-          </div>
+  <main id="main-content" class="flex min-h-dvh items-center px-4 py-6">
+    <div class="mx-auto w-full max-w-md">
+      <header class="mb-5 flex items-center gap-3">
+        <svg aria-hidden="true" viewBox="0 0 48 48" class="size-12">
+          <rect width="48" height="48" rx="14" fill="var(--color-brand-600)"/>
+          <path d="M10 23 24 11 38 23M15 22V36H33V22" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="24" cy="26" r="5" fill="#ffda93"/>
+        </svg>
+        <div>
+          <p class="section-kicker">Home Bank</p>
+          <h1 class="text-xl font-bold">家庭储蓄账本</h1>
         </div>
-      </section>
-
-      <section class="rounded-[2rem] border border-white/80 bg-white/90 p-5 text-slate-950 shadow-2xl shadow-brand-900/10 backdrop-blur-md sm:p-8">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <p class="section-kicker">安全进入</p>
-            <h2 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-              选择你的身份
-            </h2>
-            <p class="mt-2 text-sm leading-6 text-slate-500">
-              先选择家庭成员，再输入 4 位 PIN。
-            </p>
-          </div>
-          <span
-            class="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700"
-          >
-            家庭专用
-          </span>
-        </div>
+      </header>
+      <section class="surface-card p-5 sm:p-7">
+        <h2 class="section-title">选择你的身份</h2>
 
         <p
           v-if="!isSupabaseConfigured"
@@ -100,7 +59,7 @@
                   ? 'border-brand-400 bg-brand-50 shadow-sm ring-1 ring-brand-200'
                   : 'border-slate-200 bg-white hover:border-brand-300 hover:bg-brand-50/60',
               ]"
-              @click="onSelectLoginUser(entry.id)"
+              @click="onSelectLoginUser(entry.id); pinInput?.focus()"
             >
               <Avatar
                 :avatar-id="entry.avatar_id"

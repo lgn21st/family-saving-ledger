@@ -1,30 +1,31 @@
 @import "tailwindcss";
 
 @theme {
-  /* Macaron lavender: the primary interactive color. */
-  --color-brand-50: #fbf8ff;
-  --color-brand-100: #f2eaff;
-  --color-brand-200: #e4d4fb;
-  --color-brand-300: #d1b8f3;
-  --color-brand-400: #b997e5;
-  --color-brand-500: #9a75cf;
-  --color-brand-600: #7c5aae;
-  --color-brand-700: #62468c;
-  --color-brand-800: #4f3a70;
-  --color-brand-900: #40315b;
+  --color-brand-50: #faf6ff;
+  --color-brand-100: #f0e5ff;
+  --color-brand-200: #e3ceff;
+  --color-brand-300: #cbaaf6;
+  --color-brand-400: #b28be5;
+  --color-brand-500: #9465ca;
+  --color-brand-600: #8052ae;
+  --color-brand-700: #70439e;
+  --color-brand-800: #58347e;
+  --color-brand-900: #442961;
+  --color-slate-50: #fff9f5;
+  --color-slate-100: #f7f1f8;
+  --color-slate-200: #ece2ef;
+  --color-slate-300: #cfc1d7;
+  --color-slate-400: #82758c;
+  --color-slate-500: #695c76;
+  --color-slate-600: #564b62;
+  --color-slate-700: #483c54;
+  --color-slate-800: #3d3248;
+  --color-slate-900: #352b40;
+  --color-slate-950: #2b2335;
 
-  /* Warm cocoa neutrals keep pastel surfaces readable. */
-  --color-slate-50: #fffaf7;
-  --color-slate-100: #f8efeb;
-  --color-slate-200: #eadcd6;
-  --color-slate-300: #d6c2bb;
-  --color-slate-400: #a68b83;
-  --color-slate-500: #79615b;
-  --color-slate-600: #604b46;
-  --color-slate-700: #4b3a36;
-  --color-slate-800: #382c29;
-  --color-slate-900: #2b2321;
-  --color-slate-950: #211b1a;
+  --color-peach: #ffead9;
+  --color-mint: #d4f5e8;
+  --color-berry: #ffdeea;
 
   /* Mint, peach and blueberry accents for semantic states. */
   --color-emerald-50: #f2fbf7;
@@ -55,16 +56,13 @@
 
   html {
     min-width: 320px;
-    background: #fff8f2;
+    background: #fff9f5;
   }
 
   body {
     @apply min-h-screen overflow-x-hidden bg-slate-50 text-slate-950 antialiased;
-    background-image:
-      radial-gradient(circle at 8% 4%, rgb(255 218 229 / 55%), transparent 28rem),
-      radial-gradient(circle at 92% 14%, rgb(205 238 225 / 58%), transparent 30rem),
-      linear-gradient(145deg, #fffaf5 0%, #fbf7ff 52%, #f4fbf8 100%);
-    background-attachment: fixed;
+    background-image: linear-gradient(155deg, #fff4eb 0%, #fff6fa 43%, #f2f0ff 100%);
+    font-variant-numeric: tabular-nums;
     font-family:
       Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
       "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
@@ -80,6 +78,9 @@
     @apply cursor-pointer;
   }
 
+  summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-brand-600); outline-offset: 2px; }
+
   button:disabled {
     @apply cursor-not-allowed;
   }
@@ -91,12 +92,15 @@
 
 @layer components {
   .page-container {
-    @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1160px] px-4 sm:px-6 lg:px-8;
   }
 
   .surface-card {
-    @apply rounded-3xl border border-slate-200/80 bg-white/90 shadow-sm backdrop-blur-sm;
-    box-shadow: 0 16px 40px rgb(98 70 140 / 8%);
+    @apply rounded-2xl border border-slate-200 bg-white;
+  }
+
+  .dashboard {
+    @apply grid items-start gap-4 lg:grid-cols-[minmax(310px,0.85fr)_minmax(0,1.6fr)] lg:gap-7;
   }
 
   .surface-muted {
@@ -137,7 +141,7 @@
   }
 
   .button-primary {
-    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-[background-color,transform,box-shadow] hover:bg-brand-800 focus-visible:ring-3 focus-visible:ring-brand-200 focus-visible:outline-none active:translate-y-px disabled:opacity-55;
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-900 shadow-sm transition-[background-color,transform,box-shadow] hover:bg-brand-300 focus-visible:ring-3 focus-visible:ring-brand-500 focus-visible:outline-none active:translate-y-px disabled:opacity-55;
   }
 
   .button-secondary {

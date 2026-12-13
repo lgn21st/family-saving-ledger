@@ -2,7 +2,6 @@
   <section class="surface-card p-4 sm:p-5" aria-labelledby="children-title">
     <div class="flex items-center justify-between gap-3">
       <div>
-        <p class="section-kicker">家庭成员</p>
         <h2 id="children-title" class="mt-1 text-base font-semibold text-slate-950">
           孩子列表
         </h2>
@@ -21,7 +20,7 @@
         :class="[
           'relative flex min-w-0 items-center gap-2.5 rounded-2xl border p-2.5 text-left transition-[border-color,background-color,box-shadow,transform] focus-visible:ring-3 focus-visible:ring-brand-100 focus-visible:outline-none active:translate-y-px',
           selectedChildId === child.id
-            ? 'border-slate-950 bg-slate-950 text-white shadow-md'
+            ? 'border-brand-400 bg-brand-100 text-brand-900 shadow-md'
             : 'border-slate-200 bg-white text-slate-800 hover:border-brand-300 hover:bg-brand-50',
         ]"
         @click="onSelectChild(child.id)"
@@ -37,7 +36,7 @@
         </span>
         <span
           v-if="selectedChildId === child.id"
-          class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400"
+          class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand-600"
           aria-label="当前选择"
         />
       </button>

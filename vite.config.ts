@@ -21,8 +21,8 @@ export default defineConfig({
         description: 'Family savings ledger',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f7f9fc',
-        theme_color: '#1f5a85',
+        background_color: '#fff9f5',
+        theme_color: '#f0e5ff',
         icons: [
           {
             src: '/icons/home-bank.svg',

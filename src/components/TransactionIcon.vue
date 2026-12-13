@@ -27,7 +27,7 @@ const iconMap: Record<TransactionType, { className: string; symbol: string }> =
       symbol: "↑",
     },
     withdrawal: {
-      className: "bg-rose-100 text-rose-500",
+      className: "bg-rose-100 text-rose-700",
       symbol: "↓",
     },
     transfer_in: {
@@ -35,12 +35,12 @@ const iconMap: Record<TransactionType, { className: string; symbol: string }> =
       symbol: "→",
     },
     transfer_out: {
-      className: "bg-rose-100 text-rose-500",
+      className: "bg-rose-100 text-rose-700",
       symbol: "←",
     },
     interest: {
-      className: "bg-emerald-100 text-emerald-600",
-      symbol: "↑",
+      className: "bg-peach text-amber-900",
+      symbol: "%",
     },
   };
 
