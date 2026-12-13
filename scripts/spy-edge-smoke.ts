@@ -10,7 +10,7 @@ const sql = postgres(url, { prepare: false })
 const secret = crypto.randomUUID()
 Deno.env.set('SUPABASE_DB_URL', url)
 Deno.env.set('SPY_TICK_SECRET', secret)
-for (const key of ['SPY_UPTIME_FEED', 'SPY_SESSIONS', 'SPY_RECOVERY_SECONDS']) Deno.env.delete(key)
+Deno.env.set('SUPABASE_URL', 'https://aaaaaaaaaaaaaaaaaaaa.supabase.co')
 const server = Deno.serve({ hostname: '127.0.0.1', port: 0, onListen() {} }, (req) => handle(req))
 function headers(token: string, time = String(Math.floor(Date.now() / 1000))) {
   return {
@@ -54,8 +54,12 @@ try {
   end $$`
   await sql`update investment_accounts set opened_at='2027-01-11T00:00:00Z'`
   await sql`delete from investment_entries`
-  Deno.env.set('SPY_SESSIONS', '[["2027-01-10T23:00:00Z","2027-01-11T02:00:00Z"]]')
-  Deno.env.set('SPY_RECOVERY_SECONDS', '3600')
+  await sql`insert into investment.clearance(project,reviewed_at,valid_until,uptime_feed,sessions,recovery_seconds)
+    values('aaaaaaaaaaaaaaaaaaaa','2027-01-01','2027-01-12','0x'||repeat('a',40),
+    '[["2027-01-10T23:00:00Z","2027-01-11T02:00:00Z"]]',3600)`
+  await sql`do $$begin
+    execute replace(pg_get_functiondef('investment.market_config(text)'::regprocedure),'clock_timestamp()', 'investment.settlement_time()');
+  end $$`
   const mock = async () => ({
     chain: 4663,
     name: 'RHSPY / USD',

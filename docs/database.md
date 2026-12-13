@@ -115,7 +115,7 @@ id='粘贴完整账户 UUID'
 
 本地增量迁移默认写入一条未启用计划，不开户、不调度、不读取行情。仅由数据库所有者在隔离测试中调用
 `investment.change_plan(text)`（enable、pause、resume）和 `investment.book_gifts()`。
-后者返回本次新增待投笔数。未实现正式启用命令，不要在生产库调用内部函数。
+后者返回本次新增待投笔数。家长使用下文 4C 命令，不要在生产库直接调用内部函数。
 使用 `pnpm run test:db` 验证，测试通过异常回滚模拟状态。
 
 生产同步要求两端已应用同一迁移。新增 investment_plan、investment_accounts 和 investment_entries。
@@ -152,7 +152,7 @@ COPY 期间禁用普通触发器，导入后在同一事务恢复触发器，检
 
 当前只在本地验证。执行 `pnpm investment:test` 演练并发、三年策略与恢复，执行 `pnpm run test:db` 回滚验证原币余额、份额、月结和跨期重试。可执行示例见 [双人演练](../scripts/sql/spy-strategies.sql) 和 [资金操作测试](../supabase/tests/investment_transfers.sql)。模拟报价和时钟只能在隔离测试中使用。
 
-以下为数据库所有者使用的后台接口。浏览器、普通 API 角色和已冻结副本均不能办理新业务。真实行情、时段与暂停信号尚未完成验证，生产命令和调度保持关闭。
+以下为数据库所有者使用的后台接口。浏览器、普通 API 角色和已冻结副本均不能办理新业务。真实行情、时段与暂停信号尚未完成验证，生产计划和调度保持关闭。
 
 1. 家长先生成并保存请求 UUID。核对孩子、本人储蓄账户、币种和原币额。家长自行换算，系统不会校验汇率。
 2. 追加前核对美元额。调用 `investment.transfer(actor, child, account, 'contribution', local_amount, usd, request)`，成功后保留交易 ID 与到期时间。
@@ -167,7 +167,54 @@ COPY 期间禁用普通触发器，导入后在同一事务恢复触发器，检
 本地迁移提供私有函数、运行状态和 pg_net。迁移不创建任务，不启用计划，不写入凭据。仍须完成主网排序服务、交易日历及连续运行验收。
 
 - 数据库使用 pg_cron、pg_net、Vault 和 extensions.pgcrypto 的 HMAC 函数。Vault 中的 `spy_project_url` 是目标项目 HTTPS 根地址，`spy_tick_secret` 与 Edge 环境的 `SPY_TICK_SECRET` 使用相同的独立随机值，至少 32 字符。不得放入前端或日志。
-- Edge 通过平台的 `SUPABASE_DB_URL` 连接数据库。使用 `SPY_SESSIONS` 指定已核验的连续开放时段，格式为 UTC ISO 时间字符串对组成的 JSON 数组，每段左闭右开，最长五天。必须排除假日、提前收市和特殊停市。未提供时按空数组处理，到期不自动延用。
-- `SPY_UPTIME_FEED` 只允许填写已核验的本链排序服务状态合约，要求兼容 latestRoundData。`SPY_RECOVERY_SECONDS` 为核定的正整数恢复等待秒数。当前尚无已确认的主网配置。不可用报价合约、测试网地址或 RPC 连通性替代。测试中的 3600 秒仅为合成场景。
+- Edge 通过平台的 `SUPABASE_DB_URL` 连接数据库。使用私有表 `investment.clearance` 的 `sessions` 指定已核验的连续开放时段，格式为 UTC ISO 时间字符串对组成的 JSON 数组，每段左闭右开，最长五天。必须排除假日、提前收市和特殊停市。未提供时按空数组处理，到期不自动延用。
+- `uptime_feed` 只允许填写已核验的本链排序服务状态合约，要求兼容 latestRoundData。`recovery_seconds` 为核定的正整数恢复等待秒数。当前尚无已确认的主网配置。不可用报价合约、测试网地址或 RPC 连通性替代。测试中的 3600 秒仅为合成场景。
 - 完成上线审查后由启用流程在同一事务调用 `investment.schedule_ticks()`。同名任务 homebank-spy-tick 每 15 分钟执行一次，重复注册复用任务。暂停或冻结时 dispatch_tick 不发送请求。不要手工启用生产计划。
 - `select * from investment.tick_status` 查询本环境最近一次运行。fetching 长时间未结束时检查 Edge 响应、配置和网络。inactive 不改记录。oracle_error、invalid_quote、closed、stale、paused_or_unknown、session_unverified、sequencer_unverified、quote_conflict 和 expired 均不应用新价格。accepted 且 filled 为零可能是尚无到期项目或重复调用。cron 投递成功不代表成交成功。
+
+## 家长后台命令（4C）
+
+在仓库根目录运行。每次明确选择 `--dev` 或 `--production`。开发库使用本机 Docker，生产库使用 Supabase CLI 已链接的项目。先查看项目标识和成员，再确认操作。生产库尚未通过上线验收。下面的生产示例仅读取状态。
+
+```bash
+pnpm investment:status --dev
+pnpm investment:status --production
+```
+
+状态列出家庭时区、家庭日、首次启用时间、成员及账户 ID、各期持仓、待投金额及最早到期时间、最近报价和执行结果。时间戳使用 UTC。scheduled 表示 15 分钟任务存在且配置匹配。credentials 仅检查 Vault 的项目地址和密钥长度，不能证明 Edge 已部署或密钥匹配。tick 的 last_accepted_at 表示最近一次接受报价的时间，可能没有新成交。输出含家庭资料，请勿公开。
+
+| 开发库命令 | 确认词 | 效果 |
+| --- | --- | --- |
+| `pnpm investment:enable --dev` | ENABLE | 核对起算日、参与孩子及全年预算后开户。重复操作不重置起算日 |
+| `pnpm investment:pause --dev` | PAUSE | 暂停成交和新资金操作，保留持仓和日历 |
+| `pnpm investment:resume --dev` | RESUME | 补齐暂停期间到期赠予 |
+
+开发库启用只创建账户并补赠，不注册云端调度。生产启用及恢复会在同一事务注册或复用调度、将首轮请求入队，提交后才会发送。失败后先查状态。暂停不删除任务，调度器检查计划状态后直接返回。
+
+### 追加与全部转回
+
+从 status 取得家长、孩子及该孩子的储蓄账户 UUID。每次新业务生成一个新的小写请求 UUID，先保存再提交。示例里的环境变量需替换为实际值。金额最多两位小数，原币金额由家长自行换算。
+
+```bash
+request=$(node -p 'crypto.randomUUID()')
+echo "$request"
+pnpm investment:contribute --dev --actor "$parent" --child "$child" --account "$savings" --amount 40 --usd 30 --request "$request"
+pnpm investment:receipt --dev --actor "$parent" --request "$request"
+```
+
+核对扣款 40 原币和待投 30 USD 后输入 CONTRIBUTE。下一家庭日 08:00 开始等待合格报价。每次兑付需另建请求。
+
+```bash
+payout=$(node -p 'crypto.randomUUID()')
+echo "$payout"
+pnpm investment:withdraw --dev --actor "$parent" --child "$child" --account "$savings" --amount 280 --request "$payout"
+pnpm investment:receipt --dev --actor "$parent" --request "$payout"
+```
+
+输入 PREVIEW 后会结算家庭内已到期的款项，即使取消兑付也保留这些成交。核对本期份额、轮次、USD 总价和原币到账金额后输入 WITHDRAW。再次读取行情，变化时需重新预览。不能指定价格、份额或部分转回。超时先查 receipt，同一业务使用原请求 ID 和原参数重试。
+
+### 上线限制
+
+只有完成主网状态源、休市日历、恢复等待期、连续观察和部署验收后，才由数据库所有者登记一条当前项目的 `investment.clearance`。project 对应项目 ref，开发专用值为 local。reviewed_at 至 valid_until 为有限的审核有效期。该表不保存密钥，不从生产同步，也没有跳过验收的命令行选项。当前为空。自动结算与清仓共享此配置，Edge 使用 SUPABASE_URL 标识项目。部署时先应用迁移，再更新 Edge。
+
+缺少有效验收时，生产启用、恢复、追加和所有环境的真实清仓均被拒绝。状态、原回执查询与暂停仍可用。开发库可独立演练启用和追加，完整模拟请使用临时库命令。

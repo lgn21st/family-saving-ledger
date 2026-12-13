@@ -9,7 +9,7 @@ begin
   if current_database() !~ '^spy_test_[a-f0-9]{32}$' or exists(select from public.app_users) then
     raise exception 'Expected an empty scratch database';
   end if;
-  foreach f in array array['investment.book_gifts()','investment.change_plan(text)',
+  foreach f in array array['investment.market_config(text)','investment.admin_plan(text,text,jsonb)','investment.admin_status(text)','investment.book_gifts()','investment.change_plan(text)',
       'investment.settlement_time()','public.read_investment(uuid,uuid,date)']::regprocedure[]
   loop
     execute replace(replace(pg_get_functiondef(f),'clock_timestamp()', 'simulation.instant()'),

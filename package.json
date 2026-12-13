@@ -8,6 +8,13 @@
     "node": "26.x"
   },
   "scripts": {
+    "investment:status": "node scripts/spy-admin.mjs status",
+    "investment:enable": "node scripts/spy-admin.mjs enable",
+    "investment:pause": "node scripts/spy-admin.mjs pause",
+    "investment:resume": "node scripts/spy-admin.mjs resume",
+    "investment:contribute": "node scripts/spy-admin.mjs contribute",
+    "investment:withdraw": "node scripts/spy-admin.mjs withdraw",
+    "investment:receipt": "node scripts/spy-admin.mjs receipt",
     "investment:preview": "node scripts/spy-preview.mjs",
     "investment:seed": "node scripts/spy-simulation.mjs seed",
     "investment:simulate": "node scripts/spy-simulation.mjs simulate",

@@ -103,3 +103,8 @@ Treat migration files as the source of truth for exact signatures.
 - Commit due gifts before contacting the oracle. A failed fetch leaves the gifts pending. Recheck the uninterrupted active generation and restore guard under the plan lock before filling.
 - Require the same reviewed continuous market interval for publication and execution, a recent block and observation (60 seconds), and a verified sequencer state past the configured recovery interval. Never price using a quote from before recovery. Missing signals prevent settlement.
 - Operational status belongs to the local environment and is excluded from ledger sync. Replays reuse the existing per-day gift and fill rules.
+
+## Parent commands (4C)
+
+- Production activation checks environment-specific clearance and scheduler credentials. Revalidate family membership, local date and generation under lock. Schedule and enqueue the first tick atomically with activation. A retry never resumes a paused plan.
+- Automatic settlement and redemption use the same expiring market configuration. Redemption preview may commit due fills. Confirmation requires another observation. Once committed, matching requests return the original receipt even across periods.

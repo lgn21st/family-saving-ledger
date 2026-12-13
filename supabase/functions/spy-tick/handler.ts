@@ -22,13 +22,15 @@ export async function handle(request: Request, read = sample) {
   try {
     const [{ tick }] = await sql`select investment.begin_tick() as tick`
     if (!tick.generation) return Response.json(tick)
-    const observation = await read(Deno.env.get('SPY_UPTIME_FEED'))
-    // Only explicitly reviewed uninterrupted sessions are allowed. No weekly fallback.
-    const sessions = Deno.env.get('SPY_SESSIONS') || '[]'
-    const grace = Deno.env.get('SPY_RECOVERY_SECONDS') || null
+    const project = Deno.env.get('SUPABASE_URL')?.match(/^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/)?.[1]
+    const [{ config }] = await sql`select to_jsonb(investment.market_config(${project ?? null})) as config`
+    const observation = await read(config?.uptime_feed)
+    // A changed or expired review while fetching must not authorize this observation.
     const [{ result }] = await sql`select investment.finish_tick(
       ${tick.generation}::bigint, ${sql.json(observation)}::jsonb,
-      ${sql.json(JSON.parse(sessions))}::jsonb, ${grace}::integer) as result`
+      case when to_jsonb(investment.market_config(${project ?? null})) = ${sql.json(config)}::jsonb
+        then ${sql.json(config?.sessions ?? [])}::jsonb else '[]'::jsonb end,
+      ${config?.recovery_seconds ?? null}::integer) as result`
     return Response.json({ ...tick, ...result })
   } catch {
     return Response.json({ status: 'tick_failed' }, { status: 503 })

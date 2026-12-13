@@ -188,3 +188,5 @@ bash scripts/spy-agent.sh start 2026-12-21T11:01:00+08:00
 2026-12-14 已本地验证 4B。真实 RPC 返回已超过 24 小时的报价，两个虚构孩子各补一笔赠予，零成交。固定信号验证共成交两笔，重试零新增。调度在回滚事务验证，未部署云端。操作与配置见[数据库与运维](database.md)，隔离验证见[开发说明](development.md)。
 
 [Chainlink 排序服务文档](https://docs.chain.link/data-feeds/l2-sequencer-feeds)没有列出已确认的 Robinhood Chain 主网状态源。[官方连接说明](https://docs.robinhood.com/chain/connecting/)提供的排序数据流不能单独证明恢复时间。正式启用前仍需验证状态来源、特殊休市和恢复等待期，完成 4A 持续观察与云端投递验收。
+
+4C 已在本机完成七项家长命令演练。生产入口参数使用模拟 CLI 验证，调度及首轮请求在数据库回滚事务内核对。未写入正式验收记录，未部署或启用生产计划。详见[家长后台命令](database.md#家长后台命令4c)。

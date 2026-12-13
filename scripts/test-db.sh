@@ -69,3 +69,8 @@ run_rollback_test \
   supabase/tests/investment_tick.sql \
   INVESTMENT_TICK_TESTS_PASSED \
   "Investment scheduled tick integration tests"
+
+run_rollback_test \
+  supabase/tests/investment_admin.sql \
+  INVESTMENT_ADMIN_TESTS_PASSED \
+  "Investment parent command tests"

@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { testAdmin } from "./spy-admin-smoke.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync, renameSync } from "node:fs";
 import { strict as assert } from "node:assert";
@@ -287,6 +288,8 @@ try {
     process.stdout.write("三年模拟通过 · 甲每月追加 20 USD · 乙第三年全额转回并继续定投\n");
     for (const n of [1, 31, 1826, 3653]) simulate(n, "flat");
     for (const kind of Object.keys(paths)) simulate(365, kind);
+    await testAdmin(sql);
+    process.stdout.write("家长七项命令及跨期重试通过\n");
   } else {
     if (mode === "seed") {
       assert.equal(
