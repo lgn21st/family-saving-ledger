@@ -49,3 +49,8 @@ run_rollback_test \
   supabase/tests/investment_calendar.sql \
   INVESTMENT_CALENDAR_TESTS_PASSED \
   "Investment calendar integration tests"
+
+run_rollback_test \
+  supabase/tests/investment_settlement.sql \
+  INVESTMENT_SETTLEMENT_TESTS_PASSED \
+  "Investment settlement integration tests"

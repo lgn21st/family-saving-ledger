@@ -91,3 +91,16 @@ begin
   end if;
 end
 $$;
+
+do $$
+begin
+  if exists (
+    select from public.investment_entries e
+    left join public.investment_quotes q on q.round_id = e.quote_round
+    where e.quote_round is not null and (q.round_id is null or q.published_at < e.due_at
+      or e.shares <> investment.units(e.amount_usd, q.answer))
+  ) then
+    raise exception '投资成交缺少有效报价或份额不一致';
+  end if;
+end
+$$;

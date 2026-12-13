@@ -78,3 +78,10 @@ Treat migration files as the source of truth for exact signatures.
 - Each `investment_entries` row is a pending USD 5 gift, unique by child and local day across periods. The first due instant is the later of enrollment and 08:00 local time. Subsequent days include weekends. No storage balance, savings transaction, interest or market value changes.
 - The locked plan serializes catch-up from the last recorded day. Pausing defers writes without skipping days. Resume catches up through the current due day. Entries must form a continuous prefix and must never be deleted individually.
 - Enrollment prevents ordinary archival, including during a pause. Permanent exit and settlement are not implemented in 2A. No investment relation or internal operation is granted to browser roles.
+
+## SPY settlement (2B)
+
+- A gift starts pending. Settlement assigns a quote and positive shares together, only if due at publication. Later quotes never reprice a filled row.
+- The single RHSPY/USD feed has fixed chain, proxy and precision. Store raw integers and round IDs without floating point conversion. The first observation of a round is retained. Reject changed price or publication time for the same round and ignore older rounds.
+- Both publication and settlement must fall within the New York weekly session and be at most 24 hours apart. External verification must cover special closures, oracle pause and sequencer recovery.
+- Round each gift to 18 decimal places before summing shares. Mark the current period at the latest accepted price and round to cents. Exclude pending gifts from cost and profit. Without holdings, valuation and profit are null.

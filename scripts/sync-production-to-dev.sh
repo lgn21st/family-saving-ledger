@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 
 readonly DB_CONTAINER="supabase_db_family-saving-ledger"
-readonly APP_TABLES=(accounts app_users interest_log settings transactions investment_plan investment_accounts investment_entries)
+readonly APP_TABLES=(accounts app_users interest_log settings transactions investment_plan investment_accounts investment_quotes investment_entries)
 
 die() {
   printf '错误：%s\n' "$*" >&2
