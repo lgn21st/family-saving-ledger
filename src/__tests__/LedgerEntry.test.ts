@@ -9,12 +9,12 @@ import type { Account, LedgerActionResult } from "../types";
 const account: Account = { id: "acc-1", name: "零花钱", currency: "CNY", owner_child_id: "child-1", created_by: "parent", is_active: true };
 const setup = () => {
   const services = {
-    childUsers: ref([{ id: "child-1", name: "茉莉", role: "child" as const }]),
-    selectedChildId: ref("child-1"), selectedChildAccounts: ref([account]),
+    selectedChild: ref({ id: "child-1", name: "茉莉", role: "child" as const }),
+    selectedChildAccounts: ref([account]),
     selectedAccountId: ref(account.id), selectedAccount: ref(account),
-    selectedAccountBalance: ref("100.00 CNY"), balances: ref({ [account.id]: 100 }),
+    selectedAccountBalance: ref("100.00 CNY"), balances: ref({ [account.id]: 100, "acc-2": 50 }),
     transferTargets: ref([{ ...account, id: "acc-2", name: "教育金", owner_child_id: "child-2", ownerName: "小乐" }]),
-    selectChild: vi.fn(), selectAccount: vi.fn(),
+    selectAccount: vi.fn(),
     pendingWrite: ref<LedgerCommands["pendingWrite"]["value"]>(null), retryPending: vi.fn(async (): Promise<LedgerActionResult> => ({ ok: true })),
     addTransaction: vi.fn(async (): Promise<LedgerActionResult> => ({ ok: true })),
     transfer: vi.fn(async (): Promise<LedgerActionResult> => ({ ok: true })),
@@ -31,11 +31,16 @@ const fillTransaction = async (user: ReturnType<typeof userEvent.setup>, amount 
 describe("LedgerEntry", () => {
   it("selects accounts, validates local input and clears a saved draft", async () => {
     const { services, user } = setup();
-    await waitFor(() => expect(screen.getByRole("button", { name: "存入" })).toHaveFocus());
-    await user.selectOptions(screen.getByLabelText("账户"), account.id);
-    expect(services.selectAccount).toHaveBeenCalledWith(account.id);
+    await waitFor(() => expect(screen.getByLabelText("存入金额")).toHaveFocus());
+    expect(screen.getByText("茉莉 · 零花钱 · CNY")).toBeVisible();
+    expect(screen.queryByRole("group", { name: "选择账户" })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
     await user.type(screen.getByLabelText("存入金额"), "20");
     expect(screen.getByRole("button", { name: "确认存入" })).toBeDisabled();
+    expect(screen.getByText(/预计 120.00 CNY/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "家务奖励" }));
+    expect(screen.getByLabelText(/^用途或备注/)).toHaveValue("家务奖励");
+    await user.clear(screen.getByLabelText(/^用途或备注/));
     await user.type(screen.getByLabelText(/^用途或备注/), "奖励");
     await user.click(screen.getByRole("button", { name: "确认存入" }));
     expect(services.addTransaction).toHaveBeenCalledWith({ accountId: account.id, type: "deposit", amount: 20, note: "奖励" });
@@ -46,11 +51,37 @@ describe("LedgerEntry", () => {
     expect(screen.getByLabelText("存入金额")).toHaveValue(null);
     expect(screen.getByLabelText(/^用途或备注/)).toHaveValue("");
   });
+  it("offers the current child's accounts directly and keeps the draft when switching", async () => {
+    const { services, user } = setup();
+    services.selectedChildAccounts.value.push({ ...account, id: "acc-3", name: "旅行", currency: "SGD" });
+    await fillTransaction(user);
+    expect(screen.getByRole("button", { name: /零花钱\s*CNY/, pressed: true })).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /旅行\s*SGD/ }));
+    expect(services.selectAccount).toHaveBeenCalledWith("acc-3");
+    expect(screen.getByLabelText("存入金额")).toHaveValue(20);
+    expect(screen.getByLabelText(/^用途或备注/)).toHaveValue("奖励");
+  });
+
+  it("does not preview or submit a fraction of a cent", async () => {
+    const { user } = setup();
+    await user.type(screen.getByLabelText("存入金额"), "1.005");
+    await user.click(screen.getByRole("button", { name: "零花钱" }));
+    expect(screen.getByText("金额最多保留两位小数。")).toBeVisible();
+    expect(screen.queryByText(/预计/)).toBeNull();
+    expect(screen.getByRole("button", { name: "确认存入" })).toBeDisabled();
+  });
+
   it("submits a transfer with the entered amount, target and note", async () => {
     const { services, user } = setup();
     await user.click(screen.getByRole("button", { name: "转账" }));
     await user.type(screen.getByLabelText("转账金额"), "25");
-    await user.selectOptions(screen.getByLabelText("转入账户"), "acc-2");
+    const target = screen.getByRole("button", { name: /小乐 · 教育金/, pressed: false });
+    expect(screen.getByRole("button", { name: "确认转账" })).toBeDisabled();
+    await user.click(target);
+    expect(target).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/预计 75.00 CNY/, {selector: "strong"})).toBeVisible();
+    expect(screen.getByText(/转入账户余额 50.00 → 预计 75.00 CNY/)).toBeVisible();
     await user.type(screen.getByLabelText("备注（可选）"), "储蓄");
     await user.click(screen.getByRole("button", { name: "确认转账" }));
     expect(services.transfer).toHaveBeenCalledWith({ sourceAccountId: account.id, targetAccountId: "acc-2", amount: 25, note: "储蓄" });

@@ -1284,7 +1284,7 @@ describe("Home Bank UI", () => {
 
     await user.click(screen.getByRole("button", { name: "记一笔" }));
     await user.click(screen.getByRole("button", { name: "转账" }));
-    const select = screen.getByRole("combobox", { name: "转入账户" });
+    const select = screen.getByRole("group", { name: "转入账户" });
 
     expect(
       within(select).getByText("小儿子 · 旅行基金 · SGD"),

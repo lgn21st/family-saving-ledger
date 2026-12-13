@@ -27,8 +27,7 @@ export type AccountServices = Feedback &
   };
 export type EntryServices = Feedback &
   Pick<LedgerCommands, "addTransaction" | "transfer" | "retryPending"> & {
-    childUsers: Readonly<Ref<AppUser[]>>;
-    selectedChildId: Readonly<Ref<string | null>>;
+    selectedChild: Readonly<Ref<AppUser | null>>;
     selectedChildAccounts: Readonly<Ref<Account[]>>;
     selectedAccount: Readonly<Ref<Account | null>>;
     selectedAccountId: Readonly<Ref<string | null>>;
@@ -36,6 +35,5 @@ export type EntryServices = Feedback &
     balances: Readonly<Ref<Record<string, number>>>;
     transferTargets: Readonly<Ref<TransferTarget[]>>;
     pendingWrite: Readonly<Ref<LedgerCommands["pendingWrite"]["value"]>>;
-    selectChild: (id: string) => void;
     selectAccount: (id: string) => void;
   };

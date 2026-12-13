@@ -170,13 +170,11 @@ export const useLedgerApp = () => {
     ...featureFeedback,
   };
   const entry: EntryServices = {
-    childUsers: data.childUsers,
-    selectedChildId: selection.selectedChildId,
+    selectedChild: selection.selectedChild,
     selectedChildAccounts: selection.selectedChildAccounts,
     selectedAccountId: selection.selectedAccountId,
     selectedAccount: selection.selectedAccount,
     transferTargets: selection.transferTargets,
-    selectChild: selection.selectChild,
     selectAccount: selection.selectAccount,
     selectedAccountBalance,
     balances: data.balances,
