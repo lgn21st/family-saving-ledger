@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home Bank · 投资模拟</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { createApp, h, ref } from "vue";
+      import InvestmentCard from "../src/components/InvestmentCard.vue";
+      import "../src/index.css";
+      const { days, scenario, result } = await (
+        await fetch("/snapshot.json")
+      ).json();
+      const labels = {
+        flat: "价格不变",
+        rise: "持续上涨",
+        fall: "持续下跌",
+        recovery: "先跌后涨",
+        reversal: "先涨后跌",
+        crash: "大幅下跌",
+        outage: "中断后恢复",
+      };
+      createApp({
+        setup() {
+          const selected = ref(0),
+            limit = ref(10);
+          return () => {
+            const position = result[selected.value];
+            const data = {
+              ...position,
+              rows: position.rows.slice(0, limit.value),
+              more: limit.value < position.rows.length,
+            };
+            return h("main", { class: "max-w-md mx-auto p-4 space-y-4" }, [
+              h("h1", { class: "font-bold" }, "模拟账本 · 仅供测试"),
+              h("p", {}, labels[scenario] + " · 第 " + days + " 天"),
+              h(
+                "nav",
+                { class: "flex gap-2" },
+                ["小乐", "小雨"].map((name, i) =>
+                  h(
+                    "button",
+                    {
+                      class:
+                        selected.value === i
+                          ? "button-primary"
+                          : "button-secondary",
+                      "aria-pressed": selected.value === i,
+                      onClick: () => {
+                        selected.value = i;
+                        limit.value = 10;
+                      },
+                    },
+                    name,
+                  ),
+                ),
+              ),
+              h(InvestmentCard, {
+                key: selected.value,
+                state: { data, more: () => (limit.value += 10) },
+              }),
+            ]);
+          };
+        },
+      }).mount("#app");
+    </script>
+  </body>
+</html>
