@@ -54,3 +54,8 @@ run_rollback_test \
   supabase/tests/investment_settlement.sql \
   INVESTMENT_SETTLEMENT_TESTS_PASSED \
   "Investment settlement integration tests"
+
+run_rollback_test \
+  supabase/tests/investment_read.sql \
+  INVESTMENT_READ_TESTS_PASSED \
+  "Investment read integration tests"

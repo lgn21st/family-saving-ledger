@@ -10,19 +10,22 @@
       :inert="showQuickTransaction || undefined"
       :aria-hidden="showQuickTransaction ? 'true' : undefined"
     >
-      <LedgerNavigatorPanel
-        :child-users="childUsers"
-        :selected-child-id="selectedChildId"
-        :selected-child-name="selectedChildName"
-        :avatar-options="avatarOptions"
-        :accounts="selectedChildAccounts"
-        :selected-account-id="selectedAccountId"
-        :balances="balances"
-        :format-amount="formatAmount"
-        :on-select-child="onSelectChild"
-        :on-select-account="onSelectAccount"
-        :on-open-settings="onOpenSettings"
-      />
+      <div class="min-w-0 space-y-3">
+        <LedgerNavigatorPanel
+          :child-users="childUsers"
+          :selected-child-id="selectedChildId"
+          :selected-child-name="selectedChildName"
+          :avatar-options="avatarOptions"
+          :accounts="selectedChildAccounts"
+          :selected-account-id="selectedAccountId"
+          :balances="balances"
+          :format-amount="formatAmount"
+          :on-select-child="onSelectChild"
+          :on-select-account="onSelectAccount"
+          :on-open-settings="onOpenSettings"
+        />
+        <slot name="investment" />
+      </div>
 
       <AccountDetailPanel
         v-if="selectedAccount"

@@ -86,3 +86,31 @@ export type LedgerChange =
   | { kind: "members"; accountsChanged?: boolean }
   | { kind: "accounts" }
   | { kind: "transactions" };
+
+export type InvestmentDay = {
+  day: string;
+  amount: number;
+  shares: string | null;
+  published: string | null;
+  price: string | null;
+};
+
+export type Investment = {
+  childId: string;
+  period: number;
+  timezone: string;
+  paused: boolean;
+  pending: number;
+  family: number;
+  personal: number;
+  monthInvested: number;
+  invested: number;
+  shares: string;
+  value: number | null;
+  profit: number | null;
+  price: string | null;
+  published: string | null;
+  previousPrice: boolean;
+  rows: InvestmentDay[];
+  more: boolean;
+};

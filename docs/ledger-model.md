@@ -85,3 +85,8 @@ Treat migration files as the source of truth for exact signatures.
 - The single RHSPY/USD feed has fixed chain, proxy and precision. Store raw integers and round IDs without floating point conversion. The first observation of a round is retained. Reject changed price or publication time for the same round and ignore older rounds.
 - Both publication and settlement must fall within the New York weekly session and be at most 24 hours apart. External verification must cover special closures, oracle pause and sequencer recovery.
 - Round each gift to 18 decimal places before summing shares. Mark the current period at the latest accepted price and round to cents. Exclude pending gifts from cost and profit. Without holdings, valuation and profit are null.
+
+## Investment read model (2C)
+
+- `read_investment(actor, child, before)` is read-only. An active parent may read a single active child. An active child may read only their own position. Actor IDs follow the existing trusted PIN model and do not authenticate an untrusted caller.
+- Return null for a disabled plan or missing account. Read the current period only. Paginate by exclusive family day, ten rows at a time. Quote prices and shares travel as decimal strings. Pending gifts are excluded from monthly contributions, funded principal and profit.

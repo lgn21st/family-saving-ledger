@@ -1,15 +1,18 @@
 <template>
   <main id="main-content" tabindex="-1" class="page-container min-h-0 flex-1 overflow-y-auto py-3 sm:py-6">
     <div class="dashboard">
-      <ChildAccountNavigatorPanel
-        :grouped-accounts="groupedAccounts"
-        :selected-account-id="selectedAccountId"
-        :balances="balances"
-        :month-changes="monthChanges"
-        :loading="transactionLoading"
-        :format-amount="formatAmount"
-        :on-select-account="onSelectAccount"
-      />
+      <div class="min-w-0 space-y-3">
+        <ChildAccountNavigatorPanel
+          :grouped-accounts="groupedAccounts"
+          :selected-account-id="selectedAccountId"
+          :balances="balances"
+          :month-changes="monthChanges"
+          :loading="transactionLoading"
+          :format-amount="formatAmount"
+          :on-select-account="onSelectAccount"
+        />
+        <slot name="investment" />
+      </div>
 
       <AccountDetailPanel
         v-if="selectedAccount"

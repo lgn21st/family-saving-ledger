@@ -48,7 +48,7 @@
       />
       <div v-else class="mt-2 rounded-xl bg-slate-50 px-4 py-3">
         <p class="text-sm font-medium text-slate-600">
-          {{ selectedChildName ? "这个孩子还没有账户" : "请先选择孩子" }}
+          {{ selectedChildName ? "这个孩子还没有储蓄账户" : "请先选择孩子" }}
         </p>
         <button
           type="button"

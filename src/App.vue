@@ -72,6 +72,9 @@
       :on-update-note="handleUpdateTransactionNote"
       :on-void-transaction="handleVoidTransaction"
     >
+      <template #investment>
+        <InvestmentCard :key="selectedChildId ?? ''" :state="investment" />
+      </template>
       <template #entry="{ onClose }">
         <LedgerEntry :services="entry" :on-close="onClose" />
       </template>
@@ -98,12 +101,17 @@
       :format-timestamp="formatTimestamp"
       :on-load-more="handleLoadMoreForSelected"
       :on-load-all="handleLoadAllForSelected"
-    />
+    >
+      <template #investment>
+        <InvestmentCard :key="selectedChildId ?? ''" :state="investment" />
+      </template>
+    </ChildDashboard>
   </AppShell>
 </template>
 
 <script setup lang="ts">
 import { useLedgerApp } from "./app/useLedgerApp";
+import InvestmentCard from "./components/InvestmentCard.vue";
 import AppShell from "./components/AppShell.vue";
 import ChildDashboard from "./components/ChildDashboard.vue";
 import LoginPage from "./components/LoginPage.vue";
@@ -114,6 +122,7 @@ import AccountManagement from "./features/AccountManagement.vue";
 import LedgerEntry from "./features/LedgerEntry.vue";
 
 const {
+  investment,
   user,
   loginPin,
   loginUsers,

@@ -1,3 +1,4 @@
+import { useInvestment } from "../composables/useInvestment";
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
 import { deferPwaReloadWhile, startPwaUpdates } from "./pwaUpdates";
 import { avatarOptions } from "../config";
@@ -43,6 +44,7 @@ export const useLedgerApp = () => {
     accounts: data.accounts,
     childUsers: data.childUsers,
   });
+  const investment = useInvestment(client, user, selection.selectedChild);
   const currency = useCurrency(data.accounts);
   const onChanged = async (change: LedgerChange) => {
     const actor = user.value;
@@ -112,6 +114,7 @@ export const useLedgerApp = () => {
         feedback.setErrorStatus(refreshFailure);
       }
     } finally {
+      if (active && user.value === actor) void investment.refresh();
       if (refreshingActor === actor) refreshingActor = null;
       if (active && user.value === actor && refreshState.value === "idle" && !document.hidden &&
         startOfZonedDay(new Date(), data.ledgerTimeZone.value).getTime() !== startedDay)
@@ -224,6 +227,7 @@ export const useLedgerApp = () => {
     if (active) await auth.checkSession();
   });
   return {
+    investment: investment.state,
     ...auth,
     handleLogout,
     isSupabaseConfigured,
