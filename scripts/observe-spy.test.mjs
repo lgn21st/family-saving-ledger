@@ -1,6 +1,7 @@
 import { expect, it, vi, afterEach } from 'vitest'
 import { Buffer } from 'node:buffer'
-import { collect, sample } from './observe-spy.mjs'
+import { collect } from './observe-spy.mjs'
+import { sample } from '../supabase/functions/spy-tick/oracle.mjs'
 import { summarize } from './spy-report.mjs'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -30,10 +31,11 @@ it('separates missing slots, failed reads, stale rounds, retries and duplicate o
 
 it('pins all calls to one block and checks pause, recovery and reorgs', async () => {
   const word = n => BigInt(n).toString(16).padStart(64, '0')
-  const block = { number: '0x42', hash: '0x' + word(1), timestamp: '0x1' }
+  const block = { number: '0x42', hash: '0x' + word(1), timestamp: '0x4' }
   for (const paused of [1, 0, 2]) {
     const results = ['0x1237', block, '0x' + word(32) + word(11) + Buffer.from('RHSPY / USD').toString('hex'),
       '0x8', '0x' + [1, 75000000000, 1, 2, 1].map(word).join(''), '0x' + word(paused === 1 ? 1 : 0),
+      '0x' + [1, paused === 1 ? 1 : 0, 1, 2, 1].map(word).join(''),
       paused === 2 ? { ...block, hash: '0x' + word(2) } : block]
     const request = vi.fn(async (_, { body }) => {
       const { method, params } = JSON.parse(body)
@@ -41,8 +43,8 @@ it('pins all calls to one block and checks pause, recovery and reorgs', async ()
       return { ok: true, json: async () => ({ result: results.shift() }) }
     })
     vi.stubGlobal('fetch', request)
-    const row = await sample()
+    const row = await sample('0x' + 'a'.repeat(40))
     if (paused === 2) expect(row.error).toMatch(/Block changed/)
-    else expect(row).toMatchObject({ usd: '750.00000000', paused: Boolean(paused), overHeartbeat: true })
+    else expect(row).toMatchObject({ usd: '750.00000000', sequencerUp: paused === 0, paused: Boolean(paused), overHeartbeat: true })
   }
 })

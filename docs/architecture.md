@@ -66,7 +66,7 @@ TransactionsList 在最近四笔和完整历史之间切换，详情按交易 ID
 
 投资计划、账户和待投赠予独立于储蓄账本。首次启用与新增孩子串行，孩子生命周期触发器负责开户和归档保护。
 投资内部函数位于未对浏览器开放的 investment schema。数据库时间决定到期日，页面不触发补赠。
-当前没有投资调度或真实行情接入。开发副本冻结规则见[数据库与运维](database.md)。
+自动结算默认关闭。开发副本冻结规则见[数据库与运维](database.md)。
 
 ## SPY 模拟结算（2B）
 
@@ -89,3 +89,11 @@ TransactionsList 在最近四笔和完整历史之间切换，详情按交易 ID
 read_investment 的 rows 只分页本期赠予，低频追加与清仓回执单列在 movements，避免同日多笔漏读。
 personalPending 是 pending 中来自孩子的部分。流水的 investment_kind 决定显示、筛选与月度分类，
 原 type 仍决定储蓄余额、图表和计息方向。页面没有投资写入入口。
+
+## SPY 调度（4B）
+
+pg_cron 每 15 分钟调用私有 dispatch_tick，pg_net 提交带时间戳签名的 POST。
+spy-tick 独立校验 90 秒内的 HMAC，忽略请求体和查询参数。此函数关闭网关 JWT 检查，其他入口不变。
+Edge 与本机观察脚本共用 oracle.mjs。begin_tick 先提交补赠，再在数据库事务外读取固定区块。
+finish_tick 锁定计划核对版本、时段、暂停和恢复信号，调用既有 settle 并记录结果。
+无新增浏览器 RPC。数据库使用单连接且关闭预编译语句，连接在请求结束时释放。

@@ -161,3 +161,13 @@ COPY 期间禁用普通触发器，导入后在同一事务恢复触发器，检
 5. 超时先查 `investment.receipt(actor, request)`。未找到时使用相同请求 ID 及原参数重试。追加回执固定记录扣款承诺，实际成交见投资明细。发现换算错误应保留原记录并人工核对，当前没有自动冲正或永久退出命令。
 
 恢复时校验成交份额、每期清仓、储蓄与投资双向引用及双方金额。含关联流水的储蓄账户不能物理删除。
+
+## SPY 自动结算（4B）
+
+本地迁移提供私有函数、运行状态和 pg_net。迁移不创建任务，不启用计划，不写入凭据。仍须完成主网排序服务、交易日历及连续运行验收。
+
+- 数据库使用 pg_cron、pg_net、Vault 和 extensions.pgcrypto 的 HMAC 函数。Vault 中的 `spy_project_url` 是目标项目 HTTPS 根地址，`spy_tick_secret` 与 Edge 环境的 `SPY_TICK_SECRET` 使用相同的独立随机值，至少 32 字符。不得放入前端或日志。
+- Edge 通过平台的 `SUPABASE_DB_URL` 连接数据库。使用 `SPY_SESSIONS` 指定已核验的连续开放时段，格式为 UTC ISO 时间字符串对组成的 JSON 数组，每段左闭右开，最长五天。必须排除假日、提前收市和特殊停市。未提供时按空数组处理，到期不自动延用。
+- `SPY_UPTIME_FEED` 只允许填写已核验的本链排序服务状态合约，要求兼容 latestRoundData。`SPY_RECOVERY_SECONDS` 为核定的正整数恢复等待秒数。当前尚无已确认的主网配置。不可用报价合约、测试网地址或 RPC 连通性替代。测试中的 3600 秒仅为合成场景。
+- 完成上线审查后由启用流程在同一事务调用 `investment.schedule_ticks()`。同名任务 homebank-spy-tick 每 15 分钟执行一次，重复注册复用任务。暂停或冻结时 dispatch_tick 不发送请求。不要手工启用生产计划。
+- `select * from investment.tick_status` 查询本环境最近一次运行。fetching 长时间未结束时检查 Edge 响应、配置和网络。inactive 不改记录。oracle_error、invalid_quote、closed、stale、paused_or_unknown、session_unverified、sequencer_unverified、quote_conflict 和 expired 均不应用新价格。accepted 且 filled 为零可能是尚无到期项目或重复调用。cron 投递成功不代表成交成功。

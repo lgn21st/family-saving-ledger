@@ -64,3 +64,8 @@ run_rollback_test \
   supabase/tests/investment_transfers.sql \
   INVESTMENT_TRANSFER_TESTS_PASSED \
   "Investment transfer integration tests"
+
+run_rollback_test \
+  supabase/tests/investment_tick.sql \
+  INVESTMENT_TICK_TESTS_PASSED \
+  "Investment scheduled tick integration tests"

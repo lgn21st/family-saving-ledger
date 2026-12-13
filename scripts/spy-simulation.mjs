@@ -28,7 +28,7 @@ const paths = {
 const snapshot = "spy-simulation.local";
 if (
   positionals.length !== 1 ||
-  !["seed", "simulate", "run", "test"].includes(mode) ||
+  !["seed", "simulate", "run", "test", "edge"].includes(mode) ||
   (mode !== "simulate" && Object.keys(values).length) ||
   (values.days !== undefined && values.years !== undefined)
 )
@@ -88,7 +88,7 @@ const sql = (input) =>
 const read = (path) => readFileSync(path, "utf8");
 function migrate() {
   const files = readdirSync("supabase/migrations")
-    .filter((f) => f.endsWith(".sql"))
+    .filter((f) => f.endsWith(".sql") && f !== "20261214080100_investment_transport.sql")
     .sort();
   const schema = files
     .map((f) => {
@@ -105,7 +105,9 @@ function migrate() {
     "set client_min_messages=warning;\n" +
       schema +
       "\n" +
-      read("scripts/sql/spy-simulation.sql"),
+      (mode === "edge"
+        ? "insert into app_users(name,role,pin) values ('甲','child','1111'),('乙','child','2222');"
+        : read("scripts/sql/spy-simulation.sql")),
   );
 }
 
@@ -274,7 +276,12 @@ function testConcurrency() {
 docker("createdb", "-U", "postgres", db);
 try {
   migrate();
-  if (mode === "test") {
+  if (mode === "edge") {
+    execFileSync("deno", [
+      "run", "--no-config", "--no-lock", "--node-modules-dir=none", "--allow-env",
+      "--allow-net=127.0.0.1,rpc.mainnet.chain.robinhood.com", "scripts/spy-edge-smoke.ts", db,
+    ], { stdio: "inherit" });
+  } else if (mode === "test") {
     testConcurrency();
     sql(read("scripts/sql/spy-strategies.sql"));
     process.stdout.write("三年模拟通过 · 甲每月追加 20 USD · 乙第三年全额转回并继续定投\n");

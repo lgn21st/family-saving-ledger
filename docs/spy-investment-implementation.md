@@ -182,3 +182,9 @@ bash scripts/spy-agent.sh start 2026-12-21T11:01:00+08:00
 ### 10.4 完成条件
 
 运行 `pnpm run check`、`pnpm run test:db`、`pnpm run db:lint` 和 `git diff --check`。另用两个数据库连接同时处理相同家庭日，核对每人一笔、两人共用一轮报价。记录实测结果、模拟输入与未验证项。第一阶段未通过时，只能签收本地模拟流程。
+
+## 11. 第四阶段进度
+
+2026-12-14 已本地验证 4B。真实 RPC 返回已超过 24 小时的报价，两个虚构孩子各补一笔赠予，零成交。固定信号验证共成交两笔，重试零新增。调度在回滚事务验证，未部署云端。操作与配置见[数据库与运维](database.md)，隔离验证见[开发说明](development.md)。
+
+[Chainlink 排序服务文档](https://docs.chain.link/data-feeds/l2-sequencer-feeds)没有列出已确认的 Robinhood Chain 主网状态源。[官方连接说明](https://docs.robinhood.com/chain/connecting/)提供的排序数据流不能单独证明恢复时间。正式启用前仍需验证状态来源、特殊休市和恢复等待期，完成 4A 持续观察与云端投递验收。

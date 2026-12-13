@@ -97,3 +97,9 @@ Treat migration files as the source of truth for exact signatures.
 - Debit the child's active savings account immediately. Record the independently agreed USD amount as pending until the next family day at 08:00. No FX conversion. Pending orders prevent closure, earn no savings interest and have no investment profit.
 - Reconcile all due gifts before liquidation. Require a fresh verified observation for preview and a later one for confirmation. Reject any pending order or change in terms. Redeem all shares at once, rounded to USD cents, credit the agreed savings amount and advance the period atomically. The gift calendar never resets.
 - A linked withdrawal or deposit retains its balance and interest direction. Classify it separately in monthly totals. Never edit, void or delete it independently. Closed profit uses the recorded payout less that period's invested principal.
+
+## Scheduled SPY settlement (4B)
+
+- Commit due gifts before contacting the oracle. A failed fetch leaves the gifts pending. Recheck the uninterrupted active generation and restore guard under the plan lock before filling.
+- Require the same reviewed continuous market interval for publication and execution, a recent block and observation (60 seconds), and a verified sequencer state past the configured recovery interval. Never price using a quote from before recovery. Missing signals prevent settlement.
+- Operational status belongs to the local environment and is excluded from ledger sync. Replays reuse the existing per-day gift and fill rules.
