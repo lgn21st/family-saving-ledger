@@ -35,7 +35,12 @@ query() {
     docker exec supabase_db_family-saving-ledger psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d postgres -c "$1"
   else
     supabase db query --remote="$project" -o json "$1" "${@:2}" |
-      jq -er 'if (.rows | length) == 1 then .rows[0].result else error("查询结果异常") end'
+      jq -er '
+        if type == "object" then .rows else . end
+        | if type != "array" then error("查询结果格式异常")
+          elif length == 0 then ""
+          elif length == 1 and (.[0].result | type) == "string" then .[0].result
+          else error("查询结果异常，预期一条账户快照") end'
   fi
 }
 
