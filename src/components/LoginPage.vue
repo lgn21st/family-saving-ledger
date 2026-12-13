@@ -46,7 +46,7 @@
         </p>
 
         <template v-else>
-          <div class="mt-6 grid gap-3 sm:grid-cols-2">
+          <div class="mt-6 grid grid-cols-1 gap-3">
             <button
               v-for="entry in loginUsers"
               :key="entry.id"
@@ -54,7 +54,7 @@
               :aria-label="entry.name"
               :aria-pressed="entry.id === selectedLoginUserId"
               :class="[
-                'group flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition-[border-color,background-color,box-shadow,transform] focus-visible:ring-3 focus-visible:ring-brand-100 focus-visible:outline-none active:translate-y-px',
+                'group flex min-w-0 items-center gap-2 rounded-2xl border p-2 min-[360px]:gap-3 min-[360px]:p-3 text-left transition-[border-color,background-color,box-shadow,transform] focus-visible:ring-3 focus-visible:ring-brand-100 focus-visible:outline-none active:translate-y-px',
                 entry.id === selectedLoginUserId
                   ? 'border-brand-400 bg-brand-50 shadow-sm ring-1 ring-brand-200'
                   : 'border-slate-200 bg-white hover:border-brand-300 hover:bg-brand-50/60',
@@ -79,7 +79,8 @@
                 v-if="entry.id === selectedLoginUserId"
                 class="ml-auto shrink-0 rounded-full bg-brand-700 px-2 py-1 text-[11px] font-semibold text-white"
               >
-                已选择
+                <span class="min-[400px]:hidden">✓</span>
+                <span class="max-[400px]:sr-only">已选择</span>
               </span>
             </button>
           </div>
