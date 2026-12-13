@@ -36,10 +36,10 @@
             </summary>
             <dl class="mt-1 flex flex-wrap gap-x-4 gap-y-2 text-sm">
               <template v-for="(label, type) in labels" :key="type">
-                <div v-if="monthChanges[type] || (type !== 'transfer_in' && type !== 'transfer_out')">
+                <div v-if="monthChanges[type] || ['deposit', 'withdrawal', 'interest'].includes(type)">
                   <dt class="text-slate-500">{{ label }}</dt>
                   <dd class="font-semibold">
-                    {{ formatAmount(monthChanges[type], selectedAccount.currency) }}
+                    {{ formatAmount(monthChanges[type] ?? 0, selectedAccount.currency) }}
                   </dd>
                 </div>
               </template>
@@ -72,13 +72,13 @@
 <script setup lang="ts">
 import AccountPicker from "./AccountPicker.vue";
 import { computed } from "vue";
-import type { Account, Transaction } from "../types";
+import type { Account, MonthChanges } from "../types";
 
 const props = defineProps<{
   groupedAccounts: Record<string, Account[]>;
   selectedAccountId: string | null;
   balances: Record<string, number>;
-  monthChanges: Record<Transaction["type"], number> | null;
+  monthChanges: MonthChanges | null;
   loading: boolean;
   formatAmount: (amount: number, currency: string) => string;
   onSelectAccount: (id: string) => void;
@@ -101,7 +101,7 @@ const monthNet = computed(() => {
   return totals
     ? Number(
         (
-          totals.deposit +
+          totals.deposit + (totals.payout ?? 0) - (totals.contribution ?? 0) +
           totals.transfer_in +
           totals.interest -
           totals.withdrawal -
@@ -114,6 +114,8 @@ const labels = {
   deposit: "存入",
   withdrawal: "取出",
   interest: "收到利息",
+  contribution: "转入投资",
+  payout: "投资转回",
   transfer_in: "转入",
   transfer_out: "转出",
 };

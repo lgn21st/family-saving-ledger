@@ -80,3 +80,21 @@ it("recovers independently and distinguishes pending gifts from losses", async (
   await flushPromises();
   expect(screen.queryByLabelText("SPY 投资账户")).toBeNull();
 });
+
+it("separates pending savings from gifts and keeps the closed period receipt", async () => {
+  const { rpc, mount } = setup();
+  rpc.mockResolvedValueOnce({ data: { ...page, period: 2, pending: 35, personalPending: 30,
+    movements: [{ id: "receipt", kind: "payout", period: 1, created: page.published,
+      local: 5500, currency: "CNY", usd: 795, profit: 745, shares: "1.06",
+      price: "750.00", published: page.published, due: page.published }],
+  }, error: null });
+  mount();
+  expect(await screen.findByText("我追加了 $30.00，等待买入")).toBeVisible();
+  expect(screen.getByText("家人另送 $5.00，等待买入")).toBeVisible();
+  const user = userEvent.setup();
+  await user.click(screen.getByText(/投资明细/));
+  await user.click(screen.getByText(/追加与转回记录/));
+  expect(screen.getByText(/第 1 期 · 全部转回/)).toHaveTextContent("$795.00");
+  expect(screen.getByText(/储蓄到账 5500.00 CNY/)).toBeVisible();
+  expect(screen.getByText("本期赚了 $745.00")).toBeVisible();
+});

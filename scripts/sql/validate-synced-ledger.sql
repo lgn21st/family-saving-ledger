@@ -79,11 +79,14 @@ begin
   if exists (
     select from public.investment_entries e
     left join public.investment_accounts a using (child_id)
-    where a.child_id is null or e.period <> a.period
+    where a.child_id is null or e.period > a.period
        or e.family_day < (a.opened_at at time zone a.timezone)::date
-       or e.due_at <> investment.due_time(a.opened_at, a.timezone, e.family_day)
+       or (e.source <> 'payout' and e.due_at <> investment.due_time(a.opened_at, a.timezone, e.family_day))
+       or (e.period < a.period and e.quote_round is null)
+       or (e.source='payout' and e.period=a.period)
   ) or exists (
     select from public.investment_entries e join public.investment_accounts a using (child_id)
+    where e.source='gift'
     group by a.child_id
     having count(*) <> max(e.family_day) - (a.opened_at at time zone a.timezone)::date + 1
   ) then
@@ -98,9 +101,34 @@ begin
     select from public.investment_entries e
     left join public.investment_quotes q on q.round_id = e.quote_round
     where e.quote_round is not null and (q.round_id is null or q.published_at < e.due_at
-      or e.shares <> investment.units(e.amount_usd, q.answer))
+      or (e.source <> 'payout' and e.shares <> investment.units(e.amount_usd, q.answer))
+      or (e.source='payout' and (e.amount_usd <> round(e.shares*q.answer*1e-8,2) or e.due_at <> q.published_at)))
   ) then
     raise exception '投资成交缺少有效报价或份额不一致';
   end if;
+end
+$$;
+
+do $$
+begin
+  if exists (
+    select from public.investment_entries e full join public.transactions t on t.id=e.transaction_id
+    left join public.accounts a on a.id=t.account_id
+    where coalesce(e.source,'') <> 'gift' and (e.source is distinct from t.investment_kind
+      or (e.id is not null and (t.is_void or t.request_id is null or a.owner_child_id is distinct from e.child_id
+        or not exists(select from public.app_users u where u.id=t.created_by and u.role='parent')
+        or (t.request_input->>3)::numeric is distinct from t.amount
+        or (case when e.source='payout' then t.request_input#>>'{5,usd}' else t.request_input->>4 end)::numeric
+             is distinct from e.amount_usd
+        or a.currency <> t.currency or (not a.is_active and e.quote_round is null)
+        or t.type <> case when e.source='payout' then 'deposit' else 'withdrawal' end)))
+  ) or exists (
+    select from public.investment_accounts a where a.period-1 <> (select count(*)
+      from public.investment_entries e where e.child_id=a.child_id and e.source='payout')
+  ) or exists (
+    select from public.investment_entries e join public.investment_accounts a using(child_id)
+    where e.period<a.period group by e.child_id,e.period
+    having sum(case when source='payout' then -shares else shares end) <> 0
+  ) then raise exception '投资与储蓄流水或清仓份额不一致'; end if;
 end
 $$;

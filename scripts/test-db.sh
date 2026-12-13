@@ -59,3 +59,8 @@ run_rollback_test \
   supabase/tests/investment_read.sql \
   INVESTMENT_READ_TESTS_PASSED \
   "Investment read integration tests"
+
+run_rollback_test \
+  supabase/tests/investment_transfers.sql \
+  INVESTMENT_TRANSFER_TESTS_PASSED \
+  "Investment transfer integration tests"

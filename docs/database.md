@@ -147,3 +147,17 @@ COPY 期间禁用普通触发器，导入后在同一事务恢复触发器，检
 测试时钟只替换临时库中指定函数的时间读取。行情场景逐个事务回滚。双连接测试需要提交以验证锁竞争，
 只操作本次临时库，随后在事务内导出恢复演练并验证冻结。pg_dump 可能提示 app_users 自引用，
 恢复在 replica 模式导入后执行项目一致性检查。命令结束时删除本次临时库，不重置开发库。
+
+## SPY 后台资金操作（第三阶段）
+
+当前只在本地验证。执行 `pnpm investment:test` 演练并发、三年策略与恢复，执行 `pnpm run test:db` 回滚验证原币余额、份额、月结和跨期重试。可执行示例见 [双人演练](../scripts/sql/spy-strategies.sql) 和 [资金操作测试](../supabase/tests/investment_transfers.sql)。模拟报价和时钟只能在隔离测试中使用。
+
+以下为数据库所有者使用的后台接口。浏览器、普通 API 角色和已冻结副本均不能办理新业务。真实行情、时段与暂停信号尚未完成验证，生产命令和调度保持关闭。
+
+1. 家长先生成并保存请求 UUID。核对孩子、本人储蓄账户、币种和原币额。家长自行换算，系统不会校验汇率。
+2. 追加前核对美元额。调用 `investment.transfer(actor, child, account, 'contribution', local_amount, usd, request)`，成功后保留交易 ID 与到期时间。
+3. 清仓前由受信后台读取计划 generation 和同一区块的完整行情、特殊休市、暂停及排序服务状态。调用 `investment.transfer(actor, child, account, 'payout', local_amount, null, request, null, observation, generation, session_verified, oracle_paused, sequencer_ready)`。预览会结算到期款，不会兑付。核对期号、份额、轮次、美元总额和原币到账金额。
+4. 确认时重新取价，将第八个参数换成完整预览 JSON，其余业务参数保持一致。每次观测最多允许 60 秒延迟，预览自首次观测起 5 分钟失效。变更轮次或金额需重新预览。不要手填行情、复用观测或将未知状态当作正常。
+5. 超时先查 `investment.receipt(actor, request)`。未找到时使用相同请求 ID 及原参数重试。追加回执固定记录扣款承诺，实际成交见投资明细。发现换算错误应保留原记录并人工核对，当前没有自动冲正或永久退出命令。
+
+恢复时校验成交份额、每期清仓、储蓄与投资双向引用及双方金额。含关联流水的储蓄账户不能物理删除。

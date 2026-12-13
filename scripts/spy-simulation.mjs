@@ -187,7 +187,7 @@ function testConcurrency() {
       'RHSPY / USD',true,false,true);`;
   const lock = "select pg_sleep(0.5); commit;";
   const ps = "psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d " + db;
-  const result = docker(
+  const race = (statement) => docker(
     "sh",
     "-ec",
     `
@@ -196,12 +196,13 @@ function testConcurrency() {
     wait "$first"
   `,
     "sh",
-    tick + lock,
+    statement + lock,
   )
     .toString()
     .trim()
     .split(/\s+/)
     .sort();
+  const result = race(tick);
   assert.deepEqual(result, ["0", "0", "2", "2"]);
   assert.equal(
     sql(
@@ -223,6 +224,22 @@ function testConcurrency() {
   `),
     "14|70.00",
   );
+  const actor = "'00000000-0000-0000-0000-000000000001'";
+  const a = "'00000000-0000-0000-0000-000000000002'";
+  const b = "'00000000-0000-0000-0000-000000000003'";
+  sql(`insert into accounts(id,name,currency,owner_child_id,created_by)
+       values (${a},'甲','SGD',${a},${actor}),(${b},'乙','CNY',${b},${actor});
+       select apply_transaction(${a},'deposit',40,'模拟',${actor},gen_random_uuid());`);
+  const start = "begin; set local simulation.instant='2027-01-08 08:15+08';";
+  assert.deepEqual(race(`${start} select investment.transfer(${actor},${a},${a},'contribution',40,30,${a})->>'kind';`),
+    ["contribution", "contribution"]);
+  const payout = `investment.transfer(${actor},${b},${b},'payout',280,null,${b},`;
+  const feed = `row(2,4663,'0x319724394d3a0e3669269846abe664cd621f9f6a',8,75000000000,2,
+    '2027-01-08 08:14+08',simulation.instant())::investment_quotes,3,true,false,true)`;
+  const preview = sql(`set simulation.instant='2027-01-08 08:14+08'; select ${payout}null,${feed};`);
+  assert.deepEqual(race(`${start} select ${payout}'${preview}'::jsonb,${feed}->>'kind';`), ["payout", "payout"]);
+  assert.equal(sql(`select get_account_balance(${a})::int,get_account_balance(${b})::int,
+    (select count(*) from transactions where investment_kind is not null)`), "0|280|2");
   const dump = execFileSync(
     "docker",
     [
@@ -246,7 +263,7 @@ function testConcurrency() {
     ${read("scripts/sql/validate-synced-ledger.sql")}
     set local simulation.instant='2027-01-11 08:15+08';
     do $$begin
-      if (select count(*) from public.investment_entries) <> 16 or investment.book_gifts() <> 0 then raise exception 'Frozen copy advanced'; end if;
+      if (select count(*) from public.investment_entries) <> 18 or investment.book_gifts() <> 0 then raise exception 'Frozen copy advanced'; end if;
     end$$;
     rollback;`);
   // Reset only this two-child scratch fixture for the transaction-scoped scenarios.
@@ -259,6 +276,8 @@ try {
   migrate();
   if (mode === "test") {
     testConcurrency();
+    sql(read("scripts/sql/spy-strategies.sql"));
+    process.stdout.write("三年模拟通过 · 甲每月追加 20 USD · 乙第三年全额转回并继续定投\n");
     for (const n of [1, 31, 1826, 3653]) simulate(n, "flat");
     for (const kind of Object.keys(paths)) simulate(365, kind);
   } else {

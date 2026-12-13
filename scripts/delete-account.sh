@@ -52,7 +52,7 @@ snapshot="select jsonb_build_object(
   'logs', coalesce((select jsonb_agg(l order by l.id) from public.interest_log l
     where l.account_id=a.id), '[]'),
   'links', (select count(*) from public.transactions t where t.related_account_id=a.id
-    or (t.account_id=a.id and (t.related_account_id is not null or t.transfer_group_id is not null
+    or (t.account_id=a.id and (t.investment_kind is not null or t.related_account_id is not null or t.transfer_group_id is not null
       or t.type in ('transfer_in','transfer_out'))))
 ) as doc from public.accounts a join public.app_users u on u.id=a.owner_child_id
 where a.id='$id' and u.role='child'"
@@ -66,7 +66,7 @@ printf '%s' "$data" | jq -r '
   "孩子 \(.owner|@json)  账户 \(.account.name|@json)  ID \(.account.id)",
   "余额 \(.account.currency|@json) \(.balance)" + (if (.balance|tonumber)!=0 then " ⚠ 永久删除将清除非零余额" else "" end),
   "账户 1 条，交易 \(.transactions|length) 条，利息日志 \(.logs|length) 条，关联转账行 \(.links) 条"'
-printf '%s' "$data" | jq -e '.links == 0' >/dev/null || die "存在关联转账，拒绝删除"
+printf '%s' "$data" | jq -e '.links == 0' >/dev/null || die "存在关联转账或投资，拒绝删除"
 if [[ $# == 2 ]]; then echo "仅预览，未修改数据。"; exit 0; fi
 name=$(printf '%s' "$data" | jq -er '.account.name | select(test("[[:cntrl:]]")|not)')
 expected="DELETE $env_name $name"

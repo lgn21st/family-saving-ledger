@@ -29,7 +29,11 @@ export type TransferTarget = Account & { ownerName: string };
 export type TransactionType =
   "deposit" | "withdrawal" | "transfer_in" | "transfer_out" | "interest";
 
+export type InvestmentKind = "contribution" | "payout";
+export type MonthChanges = Record<TransactionType, number> & Partial<Record<InvestmentKind, number>>;
+
 export type Transaction = {
+  investment_kind?: InvestmentKind | null;
   id: string;
   account_id: string;
   type: TransactionType;
@@ -101,6 +105,21 @@ export type Investment = {
   timezone: string;
   paused: boolean;
   pending: number;
+  personalPending?: number;
+  movements?: {
+    id: string;
+    kind: InvestmentKind;
+    period: number;
+    created: string;
+    local: number;
+    currency: string;
+    usd: number;
+    due: string;
+    shares: string | null;
+    price: string | null;
+    published: string | null;
+    profit: number | null;
+  }[];
   family: number;
   personal: number;
   monthInvested: number;

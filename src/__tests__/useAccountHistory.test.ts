@@ -125,6 +125,8 @@ describe("useAccountHistory", () => {
       transactionFixture({ amount: 0.1, created_at: "2025-12-31T16:00:00Z" }),
       transactionFixture({ amount: 0.2, created_at: "2026-01-10T00:00:00Z" }),
       transactionFixture({ type: "withdrawal", amount: 0.1, created_at: "2026-01-10T00:00:00Z" }),
+      transactionFixture({ type: "withdrawal", investment_kind: "contribution", amount: 40, created_at: "2026-01-10T00:00:00Z" }),
+      transactionFixture({ type: "deposit", investment_kind: "payout", amount: 50, created_at: "2026-01-10T00:00:00Z" }),
       transactionFixture({ type: "transfer_in", amount: 10, created_at: "2026-01-10T00:00:00Z" }),
       transactionFixture({ type: "transfer_out", amount: 3, created_at: "2026-01-10T00:00:00Z" }),
       transactionFixture({ type: "interest", amount: 0.01, interest_month: "2025-12", created_at: "2025-12-31T16:00:00Z" }),
@@ -145,7 +147,7 @@ describe("useAccountHistory", () => {
       }))!;
       expect(history.monthChanges.value).toBeNull();
       expect(await history.refresh()).toBe(true);
-      expect(history.monthChanges.value).toEqual({ deposit: 0.3, withdrawal: 0.1, transfer_in: 10, transfer_out: 3, interest: 0.01 });
+      expect(history.monthChanges.value).toEqual({ deposit: 0.3, withdrawal: 0.1, transfer_in: 10, transfer_out: 3, interest: 0.01, contribution: 40, payout: 50 });
       read.mockImplementation(() => { throw new Error("offline"); });
       expect(await history.refresh()).toBe(false);
       expect(history.monthChanges.value).toBeNull();

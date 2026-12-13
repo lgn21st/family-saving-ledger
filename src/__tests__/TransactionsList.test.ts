@@ -24,6 +24,17 @@ const listProps = () => ({
 });
 
 describe("TransactionsList", () => {
+  it("shows linked movements as read-only even for parents", async () => {
+    render(TransactionsList, { props: { ...listProps(), canVoid: true, onUpdateNote: vi.fn(),
+      onVoidTransaction: vi.fn(), transactions: [
+        { ...baseTransaction, type: "withdrawal", investment_kind: "contribution" },
+        { ...baseTransaction, id: "t-2", investment_kind: "payout" },
+      ] } });
+    expect(screen.getByText("投资转回")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: /交易详情.*转入投资/ }));
+    expect(screen.queryByRole("button", { name: "修改备注" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "作废交易" })).toBeNull();
+  });
   it("triggers void action on long press when confirmed", async () => {
     vi.useFakeTimers();
     onTestFinished(() => { vi.useRealTimers(); });

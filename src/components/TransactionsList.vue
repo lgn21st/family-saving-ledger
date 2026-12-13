@@ -38,6 +38,9 @@
           <option v-for="(label, type) in transactionLabels" :key="type" :value="type">
             {{ label }}
           </option>
+          <template v-if="transactions.some(row => row.investment_kind)">
+            <option v-for="(label, type) in investmentLabels" :key="type" :value="type">{{ label }}</option>
+          </template>
         </select>
       </div>
 
@@ -116,7 +119,7 @@
                     {{ rowTitle(transaction) }}
                   </span>
                   <span class="block text-xs text-slate-500">
-                    <span>{{ transactionLabels[transaction.type] }}</span> ·
+                    <span>{{ labelFor(transaction) }}</span> ·
                     <time :datetime="transaction.created_at">{{
                       formatTimestamp(transaction.created_at)
                     }}</time>
@@ -152,7 +155,7 @@
       v-if="detail"
       title-id="detail-title"
       description-id="detail-description"
-      :kicker="detail.is_void ? '已作废 · 不计入余额' : transactionLabels[detail.type]"
+      :kicker="detail.is_void ? '已作废 · 不计入余额' : labelFor(detail)"
       tone="primary"
       title="交易详情"
       :description="formatTimestamp(detail.created_at)"
@@ -301,19 +304,22 @@ const toggleHistory = async () => {
   await nextTick();
   if (historyOpen.value) panel.value?.scrollIntoView?.({block: "start"});
 };
+const investmentLabels = { contribution: "转入投资", payout: "投资转回" };
+const labelFor = (row: Transaction) =>
+  row.investment_kind ? investmentLabels[row.investment_kind] : props.transactionLabels[row.type];
 const canManage = (row: Transaction) =>
-  canVoid?.value && !props.loading && !row.is_void && row.type !== "interest";
+  canVoid?.value && !props.loading && !row.is_void && !row.investment_kind && row.type !== "interest";
 const canEditNote = (transaction: Transaction) =>
   Boolean(props.onUpdateNote) &&
   !transaction.is_void &&
-  transaction.type !== "interest" &&
+  !transaction.investment_kind && transaction.type !== "interest" &&
   (!transaction.related_account_id || transaction.note_prefix != null);
 const rowTitle = (row: Transaction) => {
   const note = row.user_note || props.getTransactionNote(row);
-  return !note || note === "—" ? props.transactionLabels[row.type] : note;
+  return !note || note === "—" ? labelFor(row) : note;
 };
 const actionsLabel = (transaction: Transaction) =>
-  `${canManage(transaction) ? "更多操作" : "交易详情"}：${transaction.is_void ? "已作废 " : ""}${props.getTransactionNote(transaction)}，${props.transactionLabels[transaction.type]}，${props.formatSignedAmount(transaction)}，${props.formatTimestamp(transaction.created_at)}`;
+  `${canManage(transaction) ? "更多操作" : "交易详情"}：${transaction.is_void ? "已作废 " : ""}${props.getTransactionNote(transaction)}，${labelFor(transaction)}，${props.formatSignedAmount(transaction)}，${props.formatTimestamp(transaction.created_at)}`;
 const restoreFocus = async () => {
   await nextTick();
   if (returnFocusElement.value?.isConnected) returnFocusElement.value.focus({ preventScroll: true });
@@ -347,7 +353,7 @@ const searchAllHistory = async () => {
     searchInput.value?.focus({ preventScroll: true });
   }
 };
-const typeFilter = ref<"all" | Transaction["type"]>("all");
+const typeFilter = ref<"all" | Transaction["type"] | keyof typeof investmentLabels>("all");
 const hasFilters = computed(() => Boolean(searchTerm.value.trim()) || typeFilter.value !== "all");
 const returnFocusElement = ref<HTMLElement | null>(null);
 const monthFormatter = computed(
@@ -363,10 +369,10 @@ const formatMonth = (value: string) => monthFormatter.value.format(new Date(valu
 const filteredTransactions = computed(() => {
   const query = searchTerm.value.trim().toLocaleLowerCase("zh-CN");
   return props.transactions.filter((transaction) => {
-    if (typeFilter.value !== "all" && transaction.type !== typeFilter.value) return false;
+    if (typeFilter.value !== "all" && (transaction.investment_kind ?? transaction.type) !== typeFilter.value) return false;
     if (!query) return true;
     const searchable = [
-      props.transactionLabels[transaction.type],
+      labelFor(transaction),
       props.getTransactionNote(transaction),
       props.formatSignedAmount(transaction),
       props.formatTimestamp(transaction.created_at),
@@ -399,13 +405,13 @@ const clearPressTimer = () => {
 };
 
 const requestVoid = (transaction: Transaction) => {
-  if (!canVoid?.value || transaction.is_void || transaction.type === "interest") return;
+  if (!canManage(transaction)) return;
   detailId.value = null;
   confirmingTransaction.value = transaction;
 };
 
 const startLongPress = (transaction: Transaction, event: PointerEvent) => {
-  if (!canVoid?.value || transaction.is_void || transaction.type === "interest") return;
+  if (!canManage(transaction)) return;
   const trigger = (event.currentTarget as HTMLElement).querySelector("button");
   pressTargetId.value = transaction.id;
   startX.value = event.clientX;

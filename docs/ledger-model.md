@@ -75,8 +75,8 @@ Treat migration files as the source of truth for exact signatures.
 
 - One household row in `investment_plan` starts disabled. The first enable fixes the start instant. Repeated enable does not resume a paused plan.
 - `investment_accounts.child_id` is both the primary key and a restrictive reference to the child. Enrollment includes active children without savings accounts. A new child joins even during a pause. Each account retains its enrollment timezone.
-- Each `investment_entries` row is a pending USD 5 gift, unique by child and local day across periods. The first due instant is the later of enrollment and 08:00 local time. Subsequent days include weekends. No storage balance, savings transaction, interest or market value changes.
-- The locked plan serializes catch-up from the last recorded day. Pausing defers writes without skipping days. Resume catches up through the current due day. Entries must form a continuous prefix and must never be deleted individually.
+- Each gift in `investment_entries` starts as a pending USD 5 gift, unique by child and local day across periods. The first due instant is the later of enrollment and 08:00 local time. Subsequent days include weekends. No storage balance, savings transaction, interest or market value changes.
+- The locked plan serializes catch-up from the last recorded day. Pausing defers writes without skipping days. Resume catches up through the current due day. Gift dates must form a continuous prefix and must never be deleted individually.
 - Enrollment prevents ordinary archival, including during a pause. Permanent exit and settlement are not implemented in 2A. No investment relation or internal operation is granted to browser roles.
 
 ## SPY settlement (2B)
@@ -89,4 +89,11 @@ Treat migration files as the source of truth for exact signatures.
 ## Investment read model (2C)
 
 - `read_investment(actor, child, before)` is read-only. An active parent may read a single active child. An active child may read only their own position. Actor IDs follow the existing trusted PIN model and do not authenticate an untrusted caller.
-- Return null for a disabled plan or missing account. Read the current period only. Paginate by exclusive family day, ten rows at a time. Quote prices and shares travel as decimal strings. Pending gifts are excluded from monthly contributions, funded principal and profit.
+- Return null for a disabled plan or missing account. Read current holdings and separate cross-period receipts. Paginate gifts by exclusive family day, ten rows at a time. Quote prices and shares travel as decimal strings. Pending gifts are excluded from monthly contributions, funded principal and profit.
+
+## SPY savings movements (3)
+
+- Only the private backend can create linked movements. An active parent and request UUID identify a receipt across all savings commands. An exact retry returns the original result before checking new periods or quotes. Changed inputs fail.
+- Debit the child's active savings account immediately. Record the independently agreed USD amount as pending until the next family day at 08:00. No FX conversion. Pending orders prevent closure, earn no savings interest and have no investment profit.
+- Reconcile all due gifts before liquidation. Require a fresh verified observation for preview and a later one for confirmation. Reject any pending order or change in terms. Redeem all shares at once, rounded to USD cents, credit the agreed savings amount and advance the period atomically. The gift calendar never resets.
+- A linked withdrawal or deposit retains its balance and interest direction. Classify it separately in monthly totals. Never edit, void or delete it independently. Closed profit uses the recorded payout less that period's invested principal.

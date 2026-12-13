@@ -2,6 +2,8 @@ import { getCurrentInstance, onBeforeUnmount, ref, watch } from "vue";
 import type { StatusTone } from "../types";
 
 export const mapErrorMessage = (message: string) => {
+  if (message.includes("Investment movement is read-only")) return "投资关联流水不能单独修改或作废。";
+  if (message.includes("Investment account link is still required")) return "还有待买入的投资，请成交后再关闭账户。";
   if (message.includes("Interest transactions cannot be voided"))
     return "利息结算为只读记录，不能直接作废。";
   if (message.includes("Cannot edit notes of voided or interest transactions"))

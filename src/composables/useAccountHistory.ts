@@ -6,7 +6,7 @@ import {
   watch,
   type Ref,
 } from "vue";
-import type { Account, AppUser, SupabaseClient, Transaction, UpdateTransactionNoteInput, TransactionNoteResult } from "../types";
+import type { Account, MonthChanges, AppUser, SupabaseClient, Transaction, UpdateTransactionNoteInput, TransactionNoteResult } from "../types";
 import type { LedgerCommands } from "./useLedgerCommands";
 import type { Feedback } from "../features/contracts";
 import { useTransactions } from "./useTransactions";
@@ -43,13 +43,14 @@ export const useAccountHistory = (
     const start = startOfZonedMonth(pages.historyDate.value, params.timeZone.value);
     // Every calendar month has fewer than 32 days.
     const end = startOfZonedMonth(addZonedDays(start, 32, params.timeZone.value), params.timeZone.value);
-    const totals = { deposit: 0, withdrawal: 0, transfer_in: 0, transfer_out: 0, interest: 0 };
+    const totals: MonthChanges = { deposit: 0, withdrawal: 0, transfer_in: 0, transfer_out: 0, interest: 0 };
     for (const transaction of pages.chartTransactions.value) {
       const date = new Date(transaction.created_at);
       if (transaction.account_id !== params.selectedAccount.value.id || transaction.is_void || date < start || date >= end) continue;
-      totals[transaction.type] += Math.round(Number(transaction.amount) * 100);
+      const key = transaction.investment_kind ?? transaction.type;
+      totals[key] = (totals[key] ?? 0) + Math.round(Number(transaction.amount) * 100);
     }
-    for (const type of Object.keys(totals) as Transaction["type"][]) totals[type] /= 100;
+    for (const type of Object.keys(totals) as (keyof MonthChanges)[]) totals[type] = (totals[type] ?? 0) / 100;
     return totals;
   });
   const voiding = ref(false);
@@ -94,7 +95,7 @@ export const useAccountHistory = (
       voiding.value ||
       pages.transactionLoading.value ||
       transaction.is_void ||
-      transaction.type === "interest" ||
+      transaction.investment_kind || transaction.type === "interest" ||
       params.user.value?.role !== "parent" ||
       transaction.account_id !== params.selectedAccount.value?.id
     )
@@ -118,7 +119,7 @@ export const useAccountHistory = (
     const accountId = params.selectedAccount.value?.id;
     const generation = noteGeneration;
     if (actor?.role !== "parent" || !params.updateTransactionNote ||
-      !pages.transactions.value.some(row => row.id === input.transactionId && row.account_id === accountId))
+      !pages.transactions.value.some(row => row.id === input.transactionId && !row.investment_kind && row.account_id === accountId))
       return { ok: false, message: "当前交易不可编辑，请重新打开账本。" };
     const result = await params.updateTransactionNote(input);
     if (!active || generation !== noteGeneration || params.user.value !== actor || params.selectedAccount.value?.id !== accountId)
