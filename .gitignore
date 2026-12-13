@@ -25,3 +25,6 @@ supabase/.temp/
 *.njsproj
 *.sln
 *.sw?
+
+# Local public oracle observation logs
+/.local-spy/
