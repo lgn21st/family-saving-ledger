@@ -86,6 +86,8 @@ export const useAccountManagement = (
       () => params.createAccount({ name, currency, ownerChildId }),
       () => {
         newAccountName.value = "";
+        newAccountCurrency.value = params.supportedCurrencies[0] ?? "SGD";
+        newAccountOwnerId.value = params.selectedChildId.value ?? "";
         params.setSuccessStatus("账户已创建。");
       },
     );

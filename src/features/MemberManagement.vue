@@ -185,6 +185,7 @@
 </template>
 
 <script setup lang="ts">
+import { deferPwaReloadWhile } from "../app/pwaUpdates";
 import { nextTick, ref } from "vue";
 import Avatar from "../components/Avatar.vue";
 import ConfirmActionDialog from "../components/ConfirmActionDialog.vue";
@@ -201,6 +202,11 @@ const {
   loading, handleCreateChild, startEditChild, handleUpdateChild, cancelEditChild,
   handleArchiveChild,
 } = useMemberManagement({ ...services, defaultAvatarId: childAvatars[0]?.id ?? "" });
+
+deferPwaReloadWhile(() => Boolean(
+  loading.value || editingChildId.value || newChildName.value || newChildPin.value ||
+  newChildAvatarId.value !== (childAvatars[0]?.id ?? ""),
+));
 
 const showChildCreator = ref(childUsers.value.length === 0);
 const confirmingChild = ref<AppUser | null>(null);

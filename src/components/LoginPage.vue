@@ -132,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+import { deferPwaReloadWhile } from "../app/pwaUpdates";
 import { nextTick, ref } from "vue";
 import Avatar from "./Avatar.vue";
 import type { AppUser } from "../types";
@@ -152,6 +153,8 @@ const props = defineProps<{
   onLogin: () => void;
   onRetry: () => Promise<void>;
 }>();
+
+deferPwaReloadWhile(() => props.loading || Boolean(props.loginPin));
 
 const pinInput = ref<HTMLInputElement | null>(null);
 const retry = async () => {

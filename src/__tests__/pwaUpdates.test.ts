@@ -1,88 +1,119 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, onTestFinished, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
-import { startPwaUpdates } from '../app/pwaUpdates';
+import { effectScope, ref } from 'vue';
+import { deferPwaReloadWhile, startPwaUpdates } from '../app/pwaUpdates';
 
 const setup = (failRegistration = false) => {
   const registration = { update: vi.fn(async () => {}) };
-  const workers = { register: vi.fn(async () => registration) };
+  const workers = Object.assign(new EventTarget(), {
+    register: vi.fn(async () => registration),
+    controller: null as object | null,
+  });
   if (failRegistration) workers.register.mockRejectedValueOnce(new Error('offline'));
   vi.stubGlobal('navigator', { serviceWorker: workers, onLine: true });
-  const stop = startPwaUpdates();
-  return { workers, registration, stop };
+  const reload = vi.fn();
+  const updates = startPwaUpdates(reload)!;
+  onTestFinished(updates.stop);
+  const claim = () => {
+    workers.controller = {};
+    workers.dispatchEvent(new Event('controllerchange'));
+  };
+  return { workers, registration, reload, claim, ...updates };
 };
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  document.body.innerHTML = '';
 });
 
 describe('PWA update checks', () => {
   it('checks on launch, foreground, restored pages, network restoration and every minute', async () => {
     vi.useFakeTimers();
     const t = setup();
-    try {
-      await flushPromises();
-      expect(t.workers.register).toHaveBeenCalledWith('/sw.js', { updateViaCache: 'none' });
-      expect(t.registration.update).toHaveBeenCalledTimes(1);
-      document.dispatchEvent(new Event('visibilitychange'));
-      await flushPromises();
-      window.dispatchEvent(new Event('pageshow'));
-      await flushPromises();
-      window.dispatchEvent(new Event('online'));
-      await flushPromises();
-      vi.advanceTimersByTime(60_000);
-      await flushPromises();
-      expect(t.registration.update).toHaveBeenCalledTimes(5);
-    } finally { t.stop(); }
+    await flushPromises();
+    expect(t.workers.register).toHaveBeenCalledWith('/sw.js', { updateViaCache: 'none' });
+    expect(t.registration.update).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    window.dispatchEvent(new Event('pageshow'));
+    await flushPromises();
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    vi.advanceTimersByTime(60_000);
+    await flushPromises();
+    expect(t.registration.update).toHaveBeenCalledTimes(5);
   });
-  it('checks while a draft is open, even in the background', async () => {
+  it('skips first install and reloads once on replacement', async () => {
     const t = setup();
-    try {
-      await flushPromises();
-      const draft = document.createElement('div');
-      draft.setAttribute('role', 'dialog');
-      document.body.append(draft);
-      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-      document.dispatchEvent(new Event('visibilitychange'));
-      await flushPromises();
-      expect(t.registration.update).toHaveBeenCalledTimes(2);
-    } finally { t.stop(); }
+    t.claim();
+    await flushPromises();
+    expect(t.reload).not.toHaveBeenCalled();
+    await t.check();
+    expect(t.registration.update).toHaveBeenCalledTimes(2);
+    t.claim();
+    await flushPromises();
+    t.claim();
+    await flushPromises();
+    expect(t.reload).toHaveBeenCalledTimes(1);
+  });
+  it('keeps checking in background and waits for all drafts and writes', async () => {
+    const t = setup();
+    const form = effectScope();
+    const app = effectScope();
+    onTestFinished(() => { form.stop(); app.stop(); });
+    const writing = ref(false);
+    form.run(() => deferPwaReloadWhile(() => true));
+    app.run(() => deferPwaReloadWhile(() => writing.value));
+    t.claim();
+    await flushPromises();
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    t.claim();
+    await flushPromises();
+    expect(t.registration.update).toHaveBeenCalledTimes(2);
+    expect(t.reload).not.toHaveBeenCalled();
+    writing.value = true;
+    form.stop();
+    t.claim();
+    await flushPromises();
+    expect(t.reload).not.toHaveBeenCalled();
+    writing.value = false;
+    await flushPromises();
+    expect(t.reload).toHaveBeenCalledTimes(1);
   });
   it('retries failed registration and failed update checks', async () => {
     const t = setup(true);
-    try {
-      await flushPromises();
-      window.dispatchEvent(new Event('online'));
-      await flushPromises();
-      expect(t.workers.register).toHaveBeenCalledTimes(2);
-      t.registration.update.mockRejectedValueOnce(new Error('offline'));
-      window.dispatchEvent(new Event('online'));
-      await flushPromises();
-      window.dispatchEvent(new Event('online'));
-      await flushPromises();
-      expect(t.registration.update).toHaveBeenCalledTimes(3);
-    } finally { t.stop(); }
+    await flushPromises();
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    expect(t.workers.register).toHaveBeenCalledTimes(2);
+    t.registration.update.mockRejectedValueOnce(new Error('offline'));
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    expect(t.registration.update).toHaveBeenCalledTimes(3);
   });
   it('merges overlapping checks and removes listeners and timers on disposal', async () => {
     vi.useFakeTimers();
     const t = setup();
-    try {
-      await flushPromises();
-      let finish!: () => void;
-      t.registration.update.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-      window.dispatchEvent(new Event('online'));
-      window.dispatchEvent(new Event('pageshow'));
-      expect(t.registration.update).toHaveBeenCalledTimes(2);
-      finish();
-      await flushPromises();
-      t.stop();
-      window.dispatchEvent(new Event('online'));
-      document.dispatchEvent(new Event('visibilitychange'));
-      vi.advanceTimersByTime(60_000);
-      await flushPromises();
-      expect(t.registration.update).toHaveBeenCalledTimes(2);
-    } finally { t.stop(); }
+    await flushPromises();
+    let finish!: () => void;
+    t.registration.update.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    window.dispatchEvent(new Event('online'));
+    window.dispatchEvent(new Event('pageshow'));
+    expect(t.registration.update).toHaveBeenCalledTimes(2);
+    finish();
+    await flushPromises();
+    t.claim();
+    t.stop();
+    t.claim();
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(60_000);
+    await flushPromises();
+    expect(t.reload).not.toHaveBeenCalled();
+    expect(t.registration.update).toHaveBeenCalledTimes(2);
   });
 });

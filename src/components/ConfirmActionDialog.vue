@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import { deferPwaReloadWhile } from "../app/pwaUpdates";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 const props = withDefaults(defineProps<{
@@ -72,6 +73,8 @@ const props = withDefaults(defineProps<{
   busyLabel: "处理中…",
   focusInput: false,
 });
+
+deferPwaReloadWhile(() => Boolean(props.confirmLabel));
 
 const confirming = ref(false);
 const isBusy = computed(() => props.loading || confirming.value);

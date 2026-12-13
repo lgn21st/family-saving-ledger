@@ -268,6 +268,7 @@
 </template>
 
 <script setup lang="ts">
+import { deferPwaReloadWhile } from "../app/pwaUpdates";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type { LedgerActionResult } from "../types";
@@ -275,6 +276,8 @@ import type { EntryServices } from "./contracts";
 import { useLedgerEntry } from "./useLedgerEntry";
 
 type EntryMode = "deposit" | "withdrawal" | "transfer";
+
+deferPwaReloadWhile(() => true);
 
 const { services, onClose } = defineProps<{ services: EntryServices; onClose: () => void }>();
 const {

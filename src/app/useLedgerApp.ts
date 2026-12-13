@@ -1,5 +1,5 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from "vue";
-import { startPwaUpdates } from "./pwaUpdates";
+import { deferPwaReloadWhile, startPwaUpdates } from "./pwaUpdates";
 import { avatarOptions } from "../config";
 import { useAuth } from "../composables/useAuth";
 import { useLedgerData } from "../composables/useLedgerData";
@@ -52,7 +52,22 @@ export const useLedgerApp = () => {
       throw new Error("Account history could not be refreshed");
     }
   };
-  const commands = useLedgerCommands({ supabase: client, user, onChanged });
+  // Writes can outlive their form if the parent leaves settings during a request.
+  const writes = ref(0);
+  deferPwaReloadWhile(() => writes.value > 0);
+  const commands = useLedgerCommands({
+    user, onChanged,
+    supabase: {
+      async rpc(fn, args) {
+        writes.value++;
+        try {
+          return await client.rpc(fn, args);
+        } finally {
+          writes.value--;
+        }
+      },
+    },
+  });
   const history = useAccountHistory({
     supabase: client,
     user,
@@ -64,9 +79,9 @@ export const useLedgerApp = () => {
     updateTransactionNote: commands.updateTransactionNote,
     ...featureFeedback,
   });
-  let stopPwaUpdates = () => {};
+  let updates: ReturnType<typeof startPwaUpdates>;
   onMounted(() => {
-    if (import.meta.env.PROD) stopPwaUpdates = startPwaUpdates();
+    if (import.meta.env.PROD) updates = startPwaUpdates();
   });
   const refreshState = ref<"idle" | "loading" | "error">("idle");
   let active = true;
@@ -123,7 +138,7 @@ export const useLedgerApp = () => {
   watch([user, data.ledgerTimeZone], scheduleNextDay);
   onScopeDispose(() => {
     active = false;
-    stopPwaUpdates();
+    updates?.stop();
     clearTimeout(dayTimer);
     document.removeEventListener("visibilitychange", resumeLedger);
     window.removeEventListener("online", resumeLedger);
@@ -223,7 +238,10 @@ export const useLedgerApp = () => {
     loginUsersState: data.loginUsersState,
     reloadLoginUsers,
     refreshState,
-    refreshLedger,
+    refreshLedger: () => {
+      void updates?.check();
+      return refreshLedger();
+    },
     balances: data.balances,
     selectedLoginUser,
     settingsSection,

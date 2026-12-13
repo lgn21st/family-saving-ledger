@@ -1,15 +1,9 @@
+import { accountFixture } from "../test/setup";
 import type { LedgerActionResult } from "../types";
 import { effectScope, nextTick, ref } from "vue";
-import { describe, expect, it, vi } from "vitest";
+import { onTestFinished, describe, expect, it, vi } from "vitest";
 import { useAccountManagement } from "../features/useAccountManagement";
-const account = {
-  id: "acc-1",
-  name: "零花钱",
-  currency: "CNY",
-  owner_child_id: "child-1",
-  created_by: "parent",
-  is_active: true,
-};
+const account = accountFixture({ name: "零花钱" });
 const setup = () => {
   const services = {
     selectedChildId: ref<string | null>("child-1"),
@@ -23,12 +17,13 @@ const setup = () => {
     setSuccessStatus: vi.fn(),
   };
   const scope = effectScope();
+  onTestFinished(() => scope.stop());
   const form = scope.run(() => useAccountManagement(services))!;
-  return { services, form, scope };
+  return { services, form };
 };
 describe("useAccountManagement", () => {
   it("validates and sends explicit account values, then clears its own draft", async () => {
-    const { services, form, scope } = setup();
+    const { services, form } = setup();
     await form.handleCreateAccount();
     expect(services.setErrorStatus).toHaveBeenCalledWith("请输入账户名称。");
     form.newAccountName.value = " 零花钱 ";
@@ -36,18 +31,20 @@ describe("useAccountManagement", () => {
     await form.handleCreateAccount();
     expect(services.createAccount).not.toHaveBeenCalled();
     form.newAccountCurrency.value = "cny";
+    form.newAccountOwnerId.value = "child-2";
     await form.handleCreateAccount();
     expect(services.createAccount).toHaveBeenCalledWith({
       name: "零花钱",
       currency: "CNY",
-      ownerChildId: "child-1",
+      ownerChildId: "child-2",
     });
     expect(form.newAccountName.value).toBe("");
+    expect(form.newAccountCurrency.value).toBe("SGD");
+    expect(form.newAccountOwnerId.value).toBe("child-1");
     expect(form.loading.value).toBe(false);
-    scope.stop();
   });
   it("owns selection-dependent resets without a global form synchronization watcher", async () => {
-    const { services, form, scope } = setup();
+    const { services, form } = setup();
     form.showAccountCreator.value = true;
     form.newAccountName.value = "旧草稿";
     form.newAccountCurrency.value = "CNY";
@@ -59,10 +56,9 @@ describe("useAccountManagement", () => {
     expect(form.newAccountCurrency.value).toBe("SGD");
     expect(form.newAccountOwnerId.value).toBe("child-2");
     expect(form.editingAccountId.value).toBeNull();
-    scope.stop();
   });
   it("keeps a failed rename and clears an editor when its account disappears", async () => {
-    const { services, form, scope } = setup();
+    const { services, form } = setup();
     form.startEditAccount(account);
     form.editingAccountName.value = " ";
     await form.handleUpdateAccount();
@@ -82,10 +78,9 @@ describe("useAccountManagement", () => {
     await form.handleUpdateAccount();
     expect(services.updateAccountName).toHaveBeenCalledWith("acc-1", "新名称");
     expect(form.editingAccountId.value).toBeNull();
-    scope.stop();
   });
   it("closes accounts with a value command and retains state on rejection", async () => {
-    const { services, form, scope } = setup();
+    const { services, form } = setup();
     form.startEditAccount(account);
     services.closeAccount.mockResolvedValueOnce({
       ok: false,
@@ -97,10 +92,9 @@ describe("useAccountManagement", () => {
     expect(services.closeAccount).toHaveBeenCalledWith("acc-1");
     expect(form.editingAccountId.value).toBeNull();
     expect(services.setSuccessStatus).toHaveBeenCalledWith("账户已关闭。");
-    scope.stop();
   });
   it("does not clear a new child's draft when an earlier creation request completes", async () => {
-    const { services, form, scope } = setup();
+    const { services, form } = setup();
     form.newAccountName.value = "孩子一的账户";
     let finish!: (value: { ok: true }) => void;
     services.createAccount.mockImplementationOnce(
@@ -117,6 +111,5 @@ describe("useAccountManagement", () => {
     await saving;
     expect(form.newAccountName.value).toBe("孩子二的草稿");
     expect(form.newAccountOwnerId.value).toBe("child-2");
-    scope.stop();
   });
 });

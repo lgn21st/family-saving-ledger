@@ -182,6 +182,7 @@
 </template>
 
 <script setup lang="ts">
+import { deferPwaReloadWhile } from "../app/pwaUpdates";
 import { nextTick, ref } from "vue";
 import ChildListPanel from "../components/ChildListPanel.vue";
 import ConfirmActionDialog from "../components/ConfirmActionDialog.vue";
@@ -198,6 +199,12 @@ const {
   editingAccountName, editingAccountId, loading, handleCreateAccount,
   startEditAccount, handleUpdateAccount, cancelEditAccount, handleCloseAccount,
 } = useAccountManagement({ ...services, supportedCurrencies });
+
+deferPwaReloadWhile(() => Boolean(
+  loading.value || editingAccountId.value || newAccountName.value ||
+  newAccountCurrency.value !== (supportedCurrencies[0] ?? "SGD") ||
+  newAccountOwnerId.value !== (selectedChildId.value ?? ""),
+));
 
 const confirmingAccount = ref<Account | null>(null);
 const closeTrigger = ref<HTMLElement | null>(null);

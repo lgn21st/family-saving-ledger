@@ -8,15 +8,10 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 declare let self: ServiceWorkerGlobalScope;
 
-// Activate immediately, then reload every page, including pages running old update logic.
+// Each page decides when it can safely reload after controllerchange.
 void self.skipWaiting();
 self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    await self.clients.claim();
-    const pages = await self.clients.matchAll({ type: 'window' });
-    // Navigation requests wait for activation; awaiting them here would deadlock.
-    for (const page of pages) void page.navigate(page.url).catch(() => {});
-  })());
+  event.waitUntil(self.clients.claim());
 });
 
 cleanupOutdatedCaches();
