@@ -1,21 +1,16 @@
-import { queryMock } from "../test/setup";
+import { accountFixture, queryMock } from "../test/setup";
 import type { AppUser } from "../types";
 import { effectScope, nextTick, ref } from "vue";
-import { describe, expect, it, vi } from "vitest";
+import { onTestFinished, describe, expect, it, vi } from "vitest";
 import { useLedgerData } from "../composables/useLedgerData";
 const parent: AppUser = { id: "parent", name: "爸爸", role: "parent" };
 const children: AppUser[] = [
   { id: "child-1", name: "小乐", role: "child" },
   { id: "child-2", name: "小宝", role: "child" },
 ];
-const accounts = children.map((child, i) => ({
-  id: `acc-${i + 1}`,
-  name: "日常",
-  currency: "CNY",
-  owner_child_id: child.id,
-  created_by: "parent",
-  is_active: true,
-}));
+const accounts = children.map((child, i) =>
+  accountFixture({ id: `acc-${i + 1}`, owner_child_id: child.id }),
+);
 const setup = () => {
   const user = ref<AppUser | null>(null);
   const accountRead = vi.fn(async (owner?: string) => ({
@@ -49,6 +44,7 @@ const setup = () => {
   };
   const setErrorStatus = vi.fn();
   const scope = effectScope();
+  onTestFinished(() => scope.stop());
   const data = scope.run(() =>
     useLedgerData({ supabase, user, setErrorStatus }),
   )!;
@@ -83,7 +79,7 @@ describe("useLedgerData", () => {
     expect(data.balances.value).toEqual({});
   });
   it("loads session-scoped accounts, balances, children and configured timezone", async () => {
-    const { data, user, scope } = setup();
+    const { data, user } = setup();
     user.value = parent;
     await vi.waitFor(() => expect(data.childUsers.value).toHaveLength(2));
     expect(data.accounts.value).toHaveLength(2);
@@ -95,13 +91,11 @@ describe("useLedgerData", () => {
       expect(data.accounts.value.map((a) => a.id)).toEqual(["acc-2"]),
     );
     expect(data.childUsers.value).toEqual([]);
-    scope.stop();
   });
   it("routes changes to the read data they invalidate", async () => {
     const {
       data,
       user,
-      scope,
       childRead,
       loginRead,
       accountRead,
@@ -121,10 +115,9 @@ describe("useLedgerData", () => {
     expect(balanceRead).toHaveBeenCalledTimes(1);
     expect(accountRead).not.toHaveBeenCalled();
     expect(childRead).not.toHaveBeenCalled();
-    scope.stop();
   });
   it("discards an old account response after logout or a different login", async () => {
-    const { data, user, scope, accountRead } = setup();
+    const { data, user, accountRead } = setup();
     let finish!: (value: { data: typeof accounts; error: null }) => void;
     accountRead.mockImplementationOnce(
       () =>
@@ -146,10 +139,9 @@ describe("useLedgerData", () => {
     await nextTick();
     expect(data.accounts.value.map((a) => a.id)).toEqual(["acc-2"]);
     expect(data.childUsers.value).toEqual([]);
-    scope.stop();
   });
   it("discards balances and children still in flight when the session ends", async () => {
-    const { data, user, scope, balanceRead, childRead } = setup();
+    const { data, user, balanceRead, childRead } = setup();
     user.value = parent;
     await vi.waitFor(() => expect(data.childUsers.value).toHaveLength(2));
     let finishBalance!: (value: {
@@ -181,6 +173,5 @@ describe("useLedgerData", () => {
     await Promise.all([balanceLoad, childLoad]);
     expect(data.balances.value).toEqual({});
     expect(data.childUsers.value).toEqual([]);
-    scope.stop();
   });
 });

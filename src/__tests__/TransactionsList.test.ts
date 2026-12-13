@@ -1,47 +1,38 @@
+import { transactionFixture } from "../test/setup";
 import { fireEvent, render, screen, within } from "@testing-library/vue";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, onTestFinished, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 
 import type { Transaction } from "../types";
 import TransactionsList from "../components/TransactionsList.vue";
 
-const baseTransaction = {
-  id: "t-1",
-  account_id: "acc-1",
-  type: "deposit" as const,
-  amount: 10,
-  currency: "CNY",
-  note: "测试",
-  related_account_id: null,
-  created_by: "parent",
-  created_at: new Date().toISOString(),
-  is_void: false,
-};
+const baseTransaction = transactionFixture({ id: "t-1", amount: 10, note: "测试", is_void: false });
+
+const listProps = () => ({
+  transactions: [baseTransaction],
+  hasMore: false,
+  loading: false,
+  transactionLabels: {
+    deposit: "存入", withdrawal: "取出", transfer_in: "转入", transfer_out: "转出", interest: "利息",
+  },
+  formatSignedAmount: () => "+10.00 CNY",
+  transactionTone: () => "text-emerald-600",
+  getTransactionNote: (row: Transaction) => row.note ?? "",
+  formatTimestamp: (value: string) => value,
+  onLoadMore: vi.fn(),
+});
 
 describe("TransactionsList", () => {
   it("triggers void action on long press when confirmed", async () => {
     vi.useFakeTimers();
+    onTestFinished(() => { vi.useRealTimers(); });
     const onVoidTransaction = vi.fn();
 
     render(TransactionsList, {
       props: {
-        transactions: [baseTransaction],
-        hasMore: false,
-        loading: false,
+        ...listProps(),
         canVoid: true,
-        transactionLabels: {
-          deposit: "存入",
-          withdrawal: "取出",
-          transfer_in: "转入",
-          transfer_out: "转出",
-          interest: "利息",
-        },
-        formatSignedAmount: () => "+10.00 CNY",
-        transactionTone: () => "text-emerald-600",
-        getTransactionNote: () => "测试",
-        formatTimestamp: () => "now",
-        onLoadMore: vi.fn(),
         onVoidTransaction,
       },
     });
@@ -59,13 +50,13 @@ describe("TransactionsList", () => {
     await fireEvent.click(screen.getByRole("button", { name: "确认作废" }));
     expect(onVoidTransaction).toHaveBeenCalledWith(baseTransaction);
 
-    vi.useRealTimers();
   });
 
   it("filters loaded transactions and groups them by month", async () => {
     const user = userEvent.setup();
     render(TransactionsList, {
       props: {
+        ...listProps(),
         transactions: [
           { ...baseTransaction, id: "jan", note: "零花钱", created_at: "2026-01-15T00:00:00Z" },
           {
@@ -76,20 +67,6 @@ describe("TransactionsList", () => {
             created_at: "2025-12-20T00:00:00Z",
           },
         ],
-        hasMore: false,
-        loading: false,
-        transactionLabels: {
-          deposit: "存入",
-          withdrawal: "取出",
-          transfer_in: "转入",
-          transfer_out: "转出",
-          interest: "利息",
-        },
-        formatSignedAmount: (transaction) => `${transaction.amount.toFixed(2)} CNY`,
-        transactionTone: () => "text-slate-600",
-        getTransactionNote: (transaction) => transaction.note ?? "",
-        formatTimestamp: (value) => value,
-        onLoadMore: vi.fn(),
       },
     });
 
@@ -111,22 +88,8 @@ describe("TransactionsList", () => {
     const user = userEvent.setup();
     render(TransactionsList, {
       props: {
-        transactions: [baseTransaction],
-        hasMore: false,
-        loading: false,
+        ...listProps(),
         canVoid: true,
-        transactionLabels: {
-          deposit: "存入",
-          withdrawal: "取出",
-          transfer_in: "转入",
-          transfer_out: "转出",
-          interest: "利息",
-        },
-        formatSignedAmount: () => "+10.00 CNY",
-        transactionTone: () => "text-emerald-600",
-        getTransactionNote: () => "测试",
-        formatTimestamp: () => "now",
-        onLoadMore: vi.fn(),
         onVoidTransaction: vi.fn(),
       },
     });
@@ -147,11 +110,9 @@ describe("TransactionsList", () => {
     const onVoidTransaction = vi.fn();
     render(TransactionsList, {
       props: {
-        transactions: [baseTransaction], hasMore: false, loading: false, canVoid: true,
-        transactionLabels: { deposit: "存入", withdrawal: "取出", transfer_in: "转入", transfer_out: "转出", interest: "利息" },
-        formatSignedAmount: () => "+10.00 CNY", transactionTone: () => "text-emerald-600",
+        ...listProps(), canVoid: true,
         getTransactionNote: () => "家务奖励", getTransactionContext: () => "小乐 · 零花钱 · CNY",
-        formatTimestamp: () => "2026/9/30 12:00", onLoadMore: vi.fn(), onVoidTransaction,
+        formatTimestamp: () => "2026/9/30 12:00", onVoidTransaction,
       },
     });
     await user.click(screen.getByRole("button", { name: /^更多操作：/ }));
@@ -169,16 +130,8 @@ describe("TransactionsList", () => {
 });
 
 describe("TransactionsList loading and search feedback", () => {
-  const props = {
-    transactions: [baseTransaction], hasMore: true, loading: false,
-    transactionLabels: { deposit: "存入", withdrawal: "取出", transfer_in: "转入", transfer_out: "转出", interest: "利息" },
-    formatSignedAmount: () => "+10.00 CNY", transactionTone: () => "text-emerald-600",
-    getTransactionNote: (transaction: Transaction) => transaction.note ?? "",
-    formatTimestamp: () => "now", onLoadMore: vi.fn(),
-  };
-
   it("distinguishes initial loading from an empty account", async () => {
-    const { rerender } = render(TransactionsList, { props: { ...props, transactions: [], loading: true } });
+    const { rerender } = render(TransactionsList, { props: { ...listProps(), hasMore: true, transactions: [], loading: true } });
     expect(screen.getByRole("status")).toHaveTextContent("正在加载交易记录");
     expect(screen.queryByText("暂无交易")).toBeNull();
     await rerender({ loading: false });
@@ -187,6 +140,7 @@ describe("TransactionsList loading and search feedback", () => {
 
   it("explains partial search results and lets users load more without losing the query", async () => {
     const user = userEvent.setup();
+    const props = { ...listProps(), hasMore: true };
     render(TransactionsList, { props });
     await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     await user.type(screen.getByRole("searchbox", { name: "搜索交易" }), "书");
@@ -202,7 +156,7 @@ describe("TransactionsList loading and search feedback", () => {
   it("offers full-history search, retains the query and reports completion only after all pages load", async () => {
     const user = userEvent.setup();
     const onLoadAll = vi.fn();
-    const { rerender } = render(TransactionsList, { props: { ...props, onLoadAll } });
+    const { rerender } = render(TransactionsList, { props: { ...listProps(), hasMore: true, onLoadAll } });
     await user.click(await screen.findByRole("button", { name: "全部记录与搜索" }));
     expect(screen.queryByRole("button", { name: "搜索全部历史" })).toBeNull();
     await user.type(screen.getByRole("searchbox"), "书");
@@ -222,11 +176,11 @@ describe("TransactionsList loading and search feedback", () => {
 
 describe('TransactionsList note actions', () => {
   const noteProps = () => ({
-    transactions: [{ ...baseTransaction, user_note: '测试', note_revision: 0 }], hasMore: true, loading: false, canVoid: true,
-    transactionLabels: { deposit: '存入', withdrawal: '取出', transfer_in: '转入', transfer_out: '转出', interest: '利息' },
-    formatSignedAmount: () => '+10.00 CNY', transactionTone: () => 'text-emerald-600',
-    getTransactionNote: (row: Transaction) => row.note ?? '—', formatTimestamp: (value: string) => value,
-    onLoadMore: vi.fn(), onVoidTransaction: vi.fn(),
+    ...listProps(),
+    transactions: [{ ...baseTransaction, user_note: "测试", note_revision: 0 }],
+    hasMore: true,
+    canVoid: true,
+    onVoidTransaction: vi.fn(),
     onUpdateNote: vi.fn(async () => ({ ok: true as const, transactions: [] })),
   });
   it.each(["transfer_in", "transfer_out"] as const)("previews both balances when voiding %s", async (type) => {

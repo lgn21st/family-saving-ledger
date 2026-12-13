@@ -1,17 +1,13 @@
+import { fromRows } from "../test/rows";
 import { queryMock } from "../test/setup";
 import type { AppUser } from "../types";
 import { describe, expect, it, vi } from "vitest";
 
 import { useUsers } from "../composables/useUsers";
 
-const createSupabaseMock = (users: AppUser[]) => {
-  return { from: () => ({ select: () => {
-    let role: unknown;
-    const query = queryMock(() => ({ data: users.filter((user) => !role || user.role === role), error: null }));
-    query.eq.mockImplementation((_field, value) => { role = value; return query; });
-    return query;
-  } }) };
-};
+const createSupabaseMock = (users: AppUser[]) => ({
+  from: fromRows(() => users),
+});
 
 describe("useUsers", () => {
   it.each(["response", "rejection"])("recovers a failed login member read (%s)", async (failure) => {

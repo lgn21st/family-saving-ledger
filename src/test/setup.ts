@@ -26,3 +26,11 @@ export const transactionFixture = (values: Partial<Transaction> = {}): Transacti
   id: 'txn-1', account_id: 'acc-1', type: 'deposit', amount: 1, currency: 'CNY',
   note: null, related_account_id: null, created_by: 'parent', created_at: new Date().toISOString(), ...values,
 });
+
+export const januaryDeposits = (count: number) =>
+  Array.from({ length: count }, (_, index) => transactionFixture({
+    id: `t-${index + 1}`,
+    note: `记录-${index + 1}`,
+    is_void: false,
+    created_at: new Date(Date.UTC(2024, 0, index + 1, 10)).toISOString(),
+  }));

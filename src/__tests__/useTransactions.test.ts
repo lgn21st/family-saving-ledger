@@ -1,4 +1,5 @@
-import { queryMock, transactionFixture } from "../test/setup";
+import { fromRows } from "../test/rows";
+import { januaryDeposits, queryMock, transactionFixture } from "../test/setup";
 import { describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
@@ -6,84 +7,14 @@ import { useTransactions } from "../composables/useTransactions";
 
 import type { Transaction } from "../types";
 
-const createSupabaseMock = (params: {
-  transactions: Transaction[];
-  chartTransactions: Transaction[];
-  baseBalance: number;
-}) => {
-  const { transactions, chartTransactions, baseBalance } = params;
-
-  const applyFilters = (
-    rows: Transaction[],
-    filters: Record<string, unknown>,
-  ) => {
-    return rows.filter((row) => {
-      return Object.entries(filters).every(([key, value]) => {
-        return (row as Record<string, unknown>)[key] === value;
-      });
-    });
-  };
-
-  return {
-    from: () => ({
-      select: (...args: [string?, { count?: "exact" }?]) => {
-        const options = args[1];
-        const filters: Record<string, unknown> = {};
-        let gteColumn: string | null = null;
-        let gteValue: string | null = null;
-
-        let pageRange: { from: number; to: number } | null = null;
-        const query = queryMock(() => {
-          const filtered = applyFilters(gteColumn ? chartTransactions : transactions, filters).filter(
-            (row) => !gteColumn || !gteValue || row[gteColumn as "created_at"] >= gteValue,
-          );
-          return {
-            data: pageRange ? filtered.slice(pageRange.from, pageRange.to + 1) : filtered,
-            error: null,
-            count: options?.count ? filtered.length : null,
-          };
-        });
-        query.eq.mockImplementation((column, value) => {
-          filters[column] = value;
-          return query;
-        });
-        query.gte.mockImplementation((column, value) => {
-          gteColumn = column;
-          gteValue = value;
-          return query;
-        });
-        query.range.mockImplementation((from, to) => {
-          pageRange = { from, to };
-          return query;
-        });
-
-        return query;
-      },
-    }),
-    rpc: () => Promise.resolve({ data: baseBalance, error: null }),
-  };
-};
+const transactionClient = (rows: Transaction[], baseBalance = 0) => ({
+  from: fromRows(() => rows),
+  rpc: async () => ({ data: baseBalance, error: null }),
+});
 
 describe("useTransactions", () => {
   it("loads pages and appends on load more", async () => {
-    const transactions = Array.from({ length: 15 }, (_, index) => ({
-      id: `t-${index + 1}`,
-      account_id: "acc-1",
-      type: "deposit" as const,
-      amount: 1,
-      currency: "CNY",
-      note: `记录-${index + 1}`,
-      related_account_id: null,
-      is_void: false,
-      created_by: "parent",
-      created_at: new Date(Date.UTC(2024, 0, index + 1)).toISOString(),
-    }));
-
-    const supabase = createSupabaseMock({
-      transactions,
-      chartTransactions: [],
-      baseBalance: 0,
-    });
+    const supabase = transactionClient(januaryDeposits(15));
     const setErrorStatus = vi.fn();
     const {
       transactions: loaded,
@@ -113,7 +44,7 @@ describe("useTransactions", () => {
   it("loads all remaining history and stops on a failure without losing loaded pages", async () => {
     const rows = Array.from({ length: 25 }, (_, index) => transactionFixture({ id: `all-${index}`, is_void: false }));
     const pages = useTransactions({
-      supabase: createSupabaseMock({ transactions: rows, chartTransactions: [], baseBalance: 0 }),
+      supabase: transactionClient(rows),
       includeVoided: ref(false), setErrorStatus: vi.fn(),
     });
     await pages.loadTransactionsPage("acc-1", 1);
@@ -138,26 +69,10 @@ describe("useTransactions", () => {
   });
 
   it("loads chart base balance and recent transactions", async () => {
-    const chartTransactions = [
-      {
-        id: "t-1",
-        account_id: "acc-1",
-        type: "deposit" as const,
-        amount: 10,
-        currency: "CNY",
-        note: "记录",
-        related_account_id: null,
-        is_void: false,
-        created_by: "parent",
-        created_at: new Date().toISOString(),
-      },
-    ];
-
-    const supabase = createSupabaseMock({
-      transactions: [],
-      chartTransactions,
-      baseBalance: 12,
-    });
+    const supabase = transactionClient([
+      transactionFixture({ id: "recent", amount: 10, is_void: false }),
+      transactionFixture({ id: "old", created_at: "2000-01-01T00:00:00Z", is_void: false }),
+    ], 12);
     const setErrorStatus = vi.fn();
     const {
       chartBaseBalance,
@@ -171,7 +86,7 @@ describe("useTransactions", () => {
 
     await loadChartTransactions("acc-1");
     expect(chartBaseBalance.value).toBe(12);
-    expect(loaded.value).toHaveLength(1);
+    expect(loaded.value.map(row => row.id)).toEqual(["recent"]);
   });
 
   it("reads the entire month at a 31-day month end, including multiple read pages", async () => {
@@ -179,7 +94,7 @@ describe("useTransactions", () => {
     vi.setSystemTime(new Date("2026-01-31T12:00:00Z"));
     try {
       const rows = Array.from({ length: 205 }, (_, i) => transactionFixture({ id: `window-${i}`, is_void: false, created_at: "2025-12-31T16:00:00Z" }));
-      const supabase = createSupabaseMock({ transactions: [], chartTransactions: rows, baseBalance: 12 });
+      const supabase = transactionClient(rows, 12);
       const rpc = vi.spyOn(supabase, "rpc");
       const pages = useTransactions({ supabase, includeVoided: ref(false), timeZone: ref("Asia/Singapore"), setErrorStatus: vi.fn() });
       expect(await pages.loadChartTransactions("acc-1")).toBe(true);
@@ -223,90 +138,21 @@ describe("useTransactions", () => {
     expect(pages.transactions.value.map(row => row.id)).toEqual(["new"]);
   });
 
-  it("filters voided transactions when includeVoided is false", async () => {
-    const transactions = [
-      {
-        id: "t-1",
-        account_id: "acc-1",
-        type: "deposit" as const,
-        amount: 5,
-        currency: "CNY",
-        note: "有效",
-        related_account_id: null,
-        is_void: false,
-        created_by: "parent",
-        created_at: new Date(Date.UTC(2024, 0, 1)).toISOString(),
-      },
-      {
-        id: "t-2",
-        account_id: "acc-1",
-        type: "deposit" as const,
-        amount: 5,
-        currency: "CNY",
-        note: "作废",
-        related_account_id: null,
-        is_void: true,
-        created_by: "parent",
-        created_at: new Date(Date.UTC(2024, 0, 2)).toISOString(),
-      },
-    ];
-
-    const supabase = createSupabaseMock({
-      transactions,
-      chartTransactions: [],
-      baseBalance: 0,
-    });
-    const { transactions: loaded, loadTransactionsPage } = useTransactions({
-      supabase,
-      includeVoided: ref(false),
+  it.each([
+    { includeVoided: false, expected: ["valid"] },
+    { includeVoided: true, expected: ["void", "valid"] },
+  ])("loads the selected account newest first with includeVoided=$includeVoided", async ({ includeVoided, expected }) => {
+    const pages = useTransactions({
+      supabase: transactionClient([
+        transactionFixture({ id: "valid", is_void: false, created_at: "2024-01-01T00:00:00Z" }),
+        transactionFixture({ id: "void", is_void: true, created_at: "2024-01-02T00:00:00Z" }),
+        transactionFixture({ id: "other", account_id: "acc-2", is_void: false }),
+      ]),
+      includeVoided: ref(includeVoided),
       setErrorStatus: vi.fn(),
     });
-
-    await loadTransactionsPage("acc-1", 1);
-    expect(loaded.value.map((row) => row.id)).toEqual(["t-1"]);
-  });
-
-  it("includes voided transactions when includeVoided is true", async () => {
-    const transactions = [
-      {
-        id: "t-1",
-        account_id: "acc-1",
-        type: "deposit" as const,
-        amount: 5,
-        currency: "CNY",
-        note: "有效",
-        related_account_id: null,
-        is_void: false,
-        created_by: "parent",
-        created_at: new Date(Date.UTC(2024, 0, 1)).toISOString(),
-      },
-      {
-        id: "t-2",
-        account_id: "acc-1",
-        type: "deposit" as const,
-        amount: 5,
-        currency: "CNY",
-        note: "作废",
-        related_account_id: null,
-        is_void: true,
-        created_by: "parent",
-        created_at: new Date(Date.UTC(2024, 0, 2)).toISOString(),
-      },
-    ];
-
-    const supabase = createSupabaseMock({
-      transactions,
-      chartTransactions: [],
-      baseBalance: 0,
-    });
-    const { transactions: loaded, loadTransactionsPage } = useTransactions({
-      supabase,
-      includeVoided: ref(true),
-      setErrorStatus: vi.fn(),
-    });
-
-    await loadTransactionsPage("acc-1", 1);
-    expect(loaded.value.map((row) => row.id)).toEqual(["t-1", "t-2"]);
+    await pages.loadTransactionsPage("acc-1", 1);
+    expect(pages.transactions.value.map(row => row.id)).toEqual(expected);
   });
 
   it("ignores a stale page response after the selected account changes", async () => {
@@ -362,20 +208,7 @@ describe("useTransactions", () => {
     const secondLoad = resetSelectedAccountData("acc-2");
     await secondLoad;
     resolveFirst?.({
-      data: [
-        {
-          id: "a-1",
-          account_id: "acc-1",
-          type: "deposit",
-          amount: 1,
-          currency: "CNY",
-          note: "A",
-          related_account_id: null,
-          is_void: false,
-          created_by: "parent",
-          created_at: "2024-01-01T00:00:00Z",
-        },
-      ],
+      data: [transactionFixture({ id: "a-1", note: "A", is_void: false, created_at: "2024-01-01T00:00:00Z" })],
       error: null,
       count: 1,
     });

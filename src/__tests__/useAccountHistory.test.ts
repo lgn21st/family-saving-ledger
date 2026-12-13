@@ -1,29 +1,13 @@
-import { queryMock, transactionFixture } from "../test/setup";
+import { accountFixture, queryMock, transactionFixture } from "../test/setup";
 import type { AppUser, Transaction, LedgerActionResult } from "../types";
 import { effectScope, ref } from "vue";
-import { describe, expect, it, vi } from "vitest";
+import { onTestFinished, describe, expect, it, vi } from "vitest";
 import { useAccountHistory } from "../composables/useAccountHistory";
 
-const account = {
-  id: "acc-1",
-  name: "日常",
-  currency: "CNY",
-  owner_child_id: "child-1",
-  created_by: "parent",
-  is_active: true,
-};
-const transaction: Transaction = {
-  id: "txn-1",
-  account_id: "acc-1",
-  type: "deposit",
-  amount: 8,
-  currency: "CNY",
-  note: "奖励",
-  related_account_id: null,
-  created_by: "parent",
-  created_at: "2026-09-20T00:00:00Z",
-  is_void: false,
-};
+const account = accountFixture();
+const transaction: Transaction = transactionFixture({
+  amount: 8, note: "奖励", created_at: "2026-09-20T00:00:00Z", is_void: false,
+});
 const setup = () => {
   const user = ref<AppUser | null>({ id: "parent", name: "爸爸", role: "parent" });
   const selectedAccount = ref(account);
@@ -31,6 +15,7 @@ const setup = () => {
   const setErrorStatus = vi.fn();
   const setSuccessStatus = vi.fn();
   const scope = effectScope();
+  onTestFinished(() => scope.stop());
   const history = scope.run(() =>
     useAccountHistory({
       supabase: { rpc: vi.fn(), from: vi.fn() },
@@ -50,7 +35,6 @@ const setup = () => {
     voidTransaction,
     setErrorStatus,
     setSuccessStatus,
-    scope,
     history,
   };
 };
@@ -66,6 +50,7 @@ describe("useAccountHistory", () => {
     const rpc = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
       .mockResolvedValue({ data: 0, error: null });
     const scope = effectScope();
+    onTestFinished(() => scope.stop());
     try {
       const history = scope.run(() => useAccountHistory({
         supabase: { from: () => ({ select: () => queryMock(() => ({ data: rows, count: 2, error: null })) }), rpc },
@@ -82,10 +67,10 @@ describe("useAccountHistory", () => {
       await history.refresh();
       expect(history.monthChanges.value?.deposit).toBe(9);
       expect(history.chartPoints.value.at(-1)?.date.toISOString()).toBe("2026-09-30T16:00:00.000Z");
-    } finally { scope.stop(); vi.useRealTimers(); }
+    } finally { vi.useRealTimers(); }
   });
   it("guards the selected account and child role before voiding a transaction", async () => {
-    const { history, user, voidTransaction, scope } = setup();
+    const { history, user, voidTransaction } = setup();
     await history.handleVoidTransaction({
       ...transaction,
       account_id: "other",
@@ -95,10 +80,9 @@ describe("useAccountHistory", () => {
     user.value = { id: "child-1", name: "小宝", role: "child" };
     await history.handleVoidTransaction(transaction);
     expect(voidTransaction).not.toHaveBeenCalled();
-    scope.stop();
   });
   it("owns void busy state, prevents duplicates and retains failure feedback", async () => {
-    const { history, voidTransaction, setErrorStatus, scope } = setup();
+    const { history, voidTransaction, setErrorStatus } = setup();
     let finish!: (result: { ok: false; message: string }) => void;
     voidTransaction.mockImplementationOnce(
       () =>
@@ -115,10 +99,9 @@ describe("useAccountHistory", () => {
     await saving;
     expect(history.transactionLoading.value).toBe(false);
     expect(setErrorStatus).toHaveBeenCalledWith("余额不能为负数");
-    scope.stop();
   });
   it("does not publish an old session's result or busy state into a new login", async () => {
-    const { history, user, voidTransaction, setSuccessStatus, scope } = setup();
+    const { history, user, voidTransaction, setSuccessStatus } = setup();
     let finish!: (result: { ok: true }) => void;
     voidTransaction.mockImplementationOnce(
       () =>
@@ -134,7 +117,6 @@ describe("useAccountHistory", () => {
     await saving;
     expect(setSuccessStatus).not.toHaveBeenCalled();
     expect(history.transactionLoading.value).toBe(false);
-    scope.stop();
   });
   it("explains the complete current month in ledger time, excluding voids and other accounts", async () => {
     vi.useFakeTimers();
@@ -153,6 +135,7 @@ describe("useAccountHistory", () => {
     ];
     const read = vi.fn(() => ({ data: rows, count: rows.length, error: null }));
     const scope = effectScope();
+    onTestFinished(() => scope.stop());
     try {
       const history = scope.run(() => useAccountHistory({
         supabase: { from: () => ({ select: () => queryMock(read) }), rpc: async () => ({ data: 0, error: null }) },
@@ -166,7 +149,7 @@ describe("useAccountHistory", () => {
       read.mockImplementation(() => { throw new Error("offline"); });
       expect(await history.refresh()).toBe(false);
       expect(history.monthChanges.value).toBeNull();
-    } finally { scope.stop(); vi.useRealTimers(); }
+    } finally { vi.useRealTimers(); }
   });
 
 });
@@ -179,15 +162,16 @@ describe('account note corrections', () => {
     const updateTransactionNote = vi.fn(async (): Promise<import('../types').TransactionNoteResult> => ({ ok: true, transactions: [{ ...transaction, note: '更正', user_note: '更正', note_revision: 1 }] }));
     const setSuccessStatus = vi.fn();
     const scope = effectScope();
+    onTestFinished(() => scope.stop());
     const history = scope.run(() => useAccountHistory({
       supabase: { from, rpc: vi.fn(async () => ({ data: 0, error: null })) }, user, selectedAccount,
       accounts: ref([account]), childUsers: ref([]), timeZone: ref('Asia/Singapore'),
       voidTransaction: vi.fn(), updateTransactionNote, setSuccessStatus, setErrorStatus: vi.fn(),
     }))!;
-    return { scope, history, updateTransactionNote, from, user, selectedAccount, setSuccessStatus };
+    return { history, updateTransactionNote, from, user, selectedAccount, setSuccessStatus };
   };
   it('patches the loaded row without re-reading pages and exposes conflicts without claiming success', async () => {
-    const { history, from, updateTransactionNote, setSuccessStatus, scope } = setupNotes();
+    const { history, from, updateTransactionNote, setSuccessStatus } = setupNotes();
     await history.refresh();
     from.mockClear();
     const input = { transactionId: transaction.id, note: '更正', expectedRevision: 0 };
@@ -199,10 +183,9 @@ describe('account note corrections', () => {
     expect((await history.handleUpdateTransactionNote(input)).ok).toBe(false);
     expect(history.pagedTransactions.value[0]?.note).toBe('最新');
     expect(setSuccessStatus).toHaveBeenCalledTimes(1);
-    scope.stop();
   });
   it('ignores old-session writes and rejects editing a row outside the loaded account', async () => {
-    const { history, updateTransactionNote, user, setSuccessStatus, scope } = setupNotes();
+    const { history, updateTransactionNote, user, setSuccessStatus } = setupNotes();
     await history.refresh();
     expect((await history.handleUpdateTransactionNote({ transactionId: 'other', note: '更正', expectedRevision: 0 })).ok).toBe(false);
     expect(updateTransactionNote).not.toHaveBeenCalled();
@@ -214,6 +197,5 @@ describe('account note corrections', () => {
     expect((await saving).ok).toBe(false);
     expect(setSuccessStatus).not.toHaveBeenCalled();
     expect(history.pagedTransactions.value).toEqual([]);
-    scope.stop();
   });
 });
