@@ -70,3 +70,11 @@
 - `get_balance_before_date`
 
 Treat migration files as the source of truth for exact signatures.
+
+## SPY investment calendar (2A)
+
+- One household row in `investment_plan` starts disabled. The first enable fixes the start instant. Repeated enable does not resume a paused plan.
+- `investment_accounts.child_id` is both the primary key and a restrictive reference to the child. Enrollment includes active children without savings accounts. A new child joins even during a pause. Each account retains its enrollment timezone.
+- Each `investment_entries` row is a pending USD 5 gift, unique by child and local day across periods. The first due instant is the later of enrollment and 08:00 local time. Subsequent days include weekends. No storage balance, savings transaction, interest or market value changes.
+- The locked plan serializes catch-up from the last recorded day. Pausing defers writes without skipping days. Resume catches up through the current due day. Entries must form a continuous prefix and must never be deleted individually.
+- Enrollment prevents ordinary archival, including during a pause. Permanent exit and settlement are not implemented in 2A. No investment relation or internal operation is granted to browser roles.

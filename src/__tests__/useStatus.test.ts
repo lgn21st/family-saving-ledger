@@ -23,6 +23,9 @@ describe("useStatus", () => {
     setErrorStatus("All child account balances must be zero before archiving");
     expect(status.value).toBe("请先将该孩子所有账户余额清零后再归档。");
 
+    setErrorStatus("Child has an ongoing investment plan");
+    expect(status.value).toBe("该孩子的投资计划尚未结束，暂不能归档。");
+
     setErrorStatus("Cannot void a transaction on an inactive account");
     expect(status.value).toBe("无法作废已关闭账户上的交易。");
 

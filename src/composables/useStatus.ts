@@ -15,6 +15,8 @@ export const mapErrorMessage = (message: string) => {
     return "请先将账户余额清零后再关闭。";
   if (message.includes("All child account balances must be zero"))
     return "请先将该孩子所有账户余额清零后再归档。";
+  if (message.includes("Child has an ongoing investment plan"))
+    return "该孩子的投资计划尚未结束，暂不能归档。";
   if (message.includes("Child not found or inactive")) return "孩子不可用。";
   if (message.includes("Only an active parent")) return "仅家长可以执行此操作。";
   if (message.includes("Transfer currency mismatch"))

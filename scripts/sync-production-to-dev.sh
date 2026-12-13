@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 
 readonly DB_CONTAINER="supabase_db_family-saving-ledger"
-readonly APP_TABLES=(accounts app_users interest_log settings transactions)
+readonly APP_TABLES=(accounts app_users interest_log settings transactions investment_plan investment_accounts investment_entries)
 
 die() {
   printf '错误：%s\n' "$*" >&2
@@ -86,6 +86,8 @@ docker exec -i "$DB_CONTAINER" psql -X -U postgres -d postgres \
   --command "$truncate_sql" \
   --command 'SET LOCAL session_replication_role = replica;' \
   --file - \
+  --command 'SET LOCAL session_replication_role = origin;' \
+  --command 'INSERT INTO investment.restore_guard VALUES (true) ON CONFLICT DO NOTHING;' \
   --command "$validate_sql" < "$production_dump"
 
 printf '\n同步完成。\nproduction 归档：%s\n' "$production_dump"

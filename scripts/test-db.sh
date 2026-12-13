@@ -44,3 +44,8 @@ run_rollback_test \
   supabase/tests/transaction_notes.sql \
   TRANSACTION_NOTE_TESTS_PASSED \
   "Transaction note integration tests"
+
+run_rollback_test \
+  supabase/tests/investment_calendar.sql \
+  INVESTMENT_CALENDAR_TESTS_PASSED \
+  "Investment calendar integration tests"

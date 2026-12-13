@@ -54,3 +54,40 @@ begin
   end if;
 end
 $$;
+
+-- COPY runs in replica mode, so verify investment references explicitly.
+do $$
+declare
+  plan public.investment_plan;
+begin
+  select * into strict plan from public.investment_plan;
+  if not exists (select from investment.restore_guard) then
+    raise exception '未冻结恢复副本的投资调度';
+  end if;
+  if exists (
+    select from public.investment_accounts a
+    left join public.app_users u on u.id = a.child_id
+    where plan.state = 'disabled' or u.id is null or u.role <> 'child' or not u.is_active
+       or a.opened_at <> greatest(plan.enabled_at, u.created_at)
+       or not exists (select from pg_timezone_names z where z.name = a.timezone)
+  ) or (plan.state <> 'disabled' and exists (
+    select from public.app_users u where u.role = 'child' and u.is_active
+    and not exists (select from public.investment_accounts a where a.child_id = u.id)
+  )) then
+    raise exception '投资账户与计划或孩子不一致';
+  end if;
+  if exists (
+    select from public.investment_entries e
+    left join public.investment_accounts a using (child_id)
+    where a.child_id is null or e.period <> a.period
+       or e.family_day < (a.opened_at at time zone a.timezone)::date
+       or e.due_at <> investment.due_time(a.opened_at, a.timezone, e.family_day)
+  ) or exists (
+    select from public.investment_entries e join public.investment_accounts a using (child_id)
+    group by a.child_id
+    having count(*) <> max(e.family_day) - (a.opened_at at time zone a.timezone)::date + 1
+  ) then
+    raise exception '投资赠予日期不连续或归属错误';
+  end if;
+end
+$$;
