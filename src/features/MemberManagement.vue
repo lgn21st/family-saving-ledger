@@ -4,15 +4,7 @@
       :inert="Boolean(confirmingChild) || undefined"
       :aria-hidden="confirmingChild ? 'true' : undefined"
     >
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <p class="section-kicker">家庭设置</p>
-        <h2 class="mt-2 text-2xl font-semibold tracking-tight text-slate-950">孩子管理</h2>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          新增孩子、设置登录 PIN 或更新名称。归档前需要先将孩子名下所有账户余额清零。
-        </p>
-      </div>
-      <div class="flex shrink-0 items-center gap-2">
+    <div class="flex items-center justify-between gap-2">
         <span class="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">
           {{ childUsers.length }} 位孩子
         </span>
@@ -24,11 +16,10 @@
         >
           {{ showChildCreator ? "收起添加" : "添加孩子" }}
         </button>
-      </div>
     </div>
 
-    <div class="mt-7 flex flex-col gap-7">
-    <div v-if="showChildCreator" class="order-2 rounded-3xl bg-slate-50 p-4 sm:p-5">
+    <div class="mt-3 flex flex-col gap-4">
+    <div v-if="showChildCreator" class="rounded-2xl bg-slate-50 p-4 sm:p-5">
       <h2 class="text-base font-semibold text-slate-950">添加孩子</h2>
       <div class="mt-4 grid gap-4 sm:grid-cols-2">
         <div>
@@ -93,8 +84,8 @@
       </button>
     </div>
 
-    <div class="order-1">
-      <h2 class="text-base font-semibold text-slate-950">现有孩子</h2>
+    <div>
+      <h2 class="sr-only">现有孩子</h2>
       <p v-if="childUsers.length === 0" class="mt-3 text-sm text-slate-500">
         暂无孩子。
       </p>
@@ -158,6 +149,10 @@
               编辑
             </button>
             <button
+              v-if="editingChildId !== child.id" type="button" class="button-quiet min-h-11 text-brand-700"
+              @click="onManageAccounts(child.id)">管理账户</button>
+            <button
+              v-if="editingChildId === child.id"
               type="button"
               class="button-danger min-h-11 px-3 py-1.5 text-xs"
               :disabled="loading"
@@ -166,6 +161,7 @@
               归档
             </button>
           </div>
+          <p v-if="editingChildId === child.id" class="mt-2 text-xs text-slate-600">归档前，请先将该孩子所有账户余额清零。</p>
         </li>
       </ul>
     </div>
@@ -197,7 +193,7 @@ import { avatarOptions } from "../config";
 import type { AppUser } from "../types";
 import type { MemberServices } from "./contracts";
 
-const { services } = defineProps<{ services: MemberServices }>();
+const { services, onManageAccounts } = defineProps<{ services: MemberServices; onManageAccounts: (id: string) => void }>();
 const { childUsers } = services;
 const childAvatars = avatarOptions.filter((avatar) => avatar.role === "child");
 const {

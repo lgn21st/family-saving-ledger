@@ -1,22 +1,13 @@
 <template>
-  <main id="main-content" ref="content" tabindex="-1" class="page-container min-h-0 flex-1 overflow-y-auto py-5 sm:py-7">
-    <header class="surface-card p-5 sm:p-7">
-      <div>
-        <p class="section-kicker">家庭管理</p>
-        <h1
-          class="mt-2 text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl"
-        >
-          设置
-        </h1>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          在这里管理家庭成员和账户。日常查看、记账与转账仍留在账本工作台。
-        </p>
-      </div>
-
-      <nav
-        class="mt-6 flex gap-2 border-b border-slate-200"
-        aria-label="设置分类"
-      >
+  <main
+    id="main-content"
+    ref="content"
+    tabindex="-1"
+    class="page-container min-h-0 flex-1 overflow-y-auto py-5 sm:py-7"
+  >
+    <header>
+      <h1 class="text-xl font-semibold">设置</h1>
+      <nav class="mt-2 flex gap-2 border-b border-slate-200" aria-label="设置分类">
         <button
           v-for="item in navigationItems"
           :key="item.id"
@@ -36,7 +27,7 @@
     </header>
 
     <div v-show="activeSection === 'members'">
-      <slot name="members" />
+      <slot name="members" :show-accounts="showAccounts" />
     </div>
     <div v-show="activeSection === 'accounts'">
       <slot name="accounts" />
@@ -53,6 +44,13 @@ const props = withDefaults(defineProps<{ initialSection?: SettingsSection }>(), 
 const activeSection = ref<SettingsSection>(props.initialSection);
 const content = ref<HTMLElement | null>(null);
 onMounted(() => content.value?.focus());
+const showAccounts = () => {
+  activeSection.value = "accounts";
+  if (content.value) {
+    content.value.scrollTop = 0;
+    content.value.focus();
+  }
+};
 const navigationItems: Array<{ id: SettingsSection; label: string }> = [
   { id: "members", label: "成员" },
   { id: "accounts", label: "账户" },

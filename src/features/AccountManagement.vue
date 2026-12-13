@@ -13,7 +13,6 @@
     >
     <div class="flex items-center justify-between gap-3">
       <div class="min-w-0">
-        <p class="section-kicker">账户导航</p>
         <h2 id="accounts-title" class="mt-1 truncate text-base font-semibold text-slate-950">
           账户列表
         </h2>
@@ -118,7 +117,7 @@
                   {{ account.name }}
                 </span>
                 <span class="numeric mt-1 block text-xs text-slate-500">
-                  {{ account.currency }} · {{ formatAmount(balances[account.id] ?? 0, account.currency) }}
+                  {{ formatAmount(balances[account.id] ?? 0, account.currency) }}
                 </span>
               </button>
             </div>

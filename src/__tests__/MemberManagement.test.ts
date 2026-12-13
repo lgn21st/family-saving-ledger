@@ -14,7 +14,7 @@ const setup = (children: AppUser[] = []) => {
     setErrorStatus: vi.fn(),
     setSuccessStatus: vi.fn(),
   };
-  render(MemberManagement, { props: { services } });
+  render(MemberManagement, { props: { services, onManageAccounts: vi.fn() } });
   return services;
 };
 describe("MemberManagement", () => {
@@ -39,6 +39,7 @@ describe("MemberManagement", () => {
     await user.type(screen.getByLabelText("孩子姓名"), "小宝");
     await user.click(screen.getByRole("button", { name: "保存" }));
     expect(services.updateChildName).toHaveBeenCalledWith("child-1", "小宝");
+    await user.click(screen.getByRole("button", { name: "编辑" }));
     const trigger = screen.getByRole("button", { name: "归档" });
     await user.click(trigger);
     expect(services.archiveChild).not.toHaveBeenCalled();

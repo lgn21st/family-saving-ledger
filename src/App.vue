@@ -31,8 +31,8 @@
     :on-refresh="refreshLedger"
   >
     <SettingsPage v-if="user.role === 'parent' && showSettings" :initial-section="settingsSection ?? 'members'">
-      <template #members>
-        <MemberManagement :services="members" />
+      <template #members="{ showAccounts }">
+        <MemberManagement :services="members" :on-manage-accounts="(id) => { selectChild(id); showAccounts(); }" />
       </template>
       <template #accounts>
         <AccountManagement :services="accountManagement" />

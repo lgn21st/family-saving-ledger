@@ -1323,6 +1323,7 @@ describe("Home Bank UI", () => {
     const childRow = within(childCard).getByText("小女儿").closest("li");
     expect(childRow).not.toBeNull();
 
+    await user.click(within(childRow as HTMLElement).getByRole("button", { name: "编辑" }));
     await user.click(
       within(childRow as HTMLElement).getByRole("button", { name: "归档" }),
     );
@@ -1372,6 +1373,7 @@ describe("Home Bank UI", () => {
     const childRow = within(childCard).getByText("小女儿").closest("li");
     expect(childRow).not.toBeNull();
 
+    await user.click(within(childRow as HTMLElement).getByRole("button", { name: "编辑" }));
     await user.click(
       within(childRow as HTMLElement).getByRole("button", { name: "归档" }),
     );
@@ -1380,7 +1382,7 @@ describe("Home Bank UI", () => {
     expect(
       await screen.findByText("请先将该孩子所有账户余额清零后再归档。"),
     ).toBeInTheDocument();
-    expect(within(childCard).getByText("小女儿")).toBeInTheDocument();
+    expect(within(childCard).getByLabelText("孩子姓名")).toHaveValue("小女儿");
   });
 
   it("closes a zero-balance account through the database RPC", async () => {
