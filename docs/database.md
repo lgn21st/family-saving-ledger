@@ -92,3 +92,21 @@ production 五张业务表，然后在本机 Docker 上启动精简栈并迁移�
 `run_monthly_interest()` 与 `run_monthly_interest_impl()` 不允许
 `anon` / `authenticated` 执行，由 postgres cron / `service_role` 结算。
 `supabase/tests/api_privileges.sql` 验证角色权限。
+
+## 永久删除单个账户
+
+日常停用请在页面关闭零余额账户，保留历史。永久删除会清除账户、全部交易（包括已作废记录和请求回执）和利息日志，允许清除非零余额，保留孩子和其他账户。任何关联转账（包括已作废转账）都会阻止操作。
+
+在目标环境的家长账户管理页点击账户旁的「复制账户 ID」。本机需要 Bash、jq、shasum，开发库使用 Docker，生产库使用已登录的 Supabase CLI 3。先预览，核对环境、孩子、账户名、余额和记录数。
+
+```bash
+id='粘贴完整账户 UUID'
+./scripts/delete-account.sh --dev "$id"
+./scripts/delete-account.sh --dev "$id" --execute
+```
+
+生产操作将两条命令中的 `--dev` 换为 `--prod`，务必核对输出的已链接项目 ref。开发库可能含生产库的同一 UUID，不能据此判断环境。执行时按提示输入 `DELETE 环境 账户名`。生产库还可能出现 CLI 自身的确认提示。
+
+生产执行前脚本将目标快照写入 `.local-backups/deleted-accounts/` 并校验 SHA-256。JSON 含私人账本数据，请妥善保管，不能提交或公开。它仅含该账户、孩子姓名、余额、关联行数、交易和利息日志，恢复需人工核对。开发库不保留备份。
+
+脚本在同一事务中锁定目标、比对预览快照、删除并检查残留，数据变化或核验失败会中止。若连接中断，请先重新预览核对结果。完成后刷新页面。再次从生产同步会覆盖开发库的改动。

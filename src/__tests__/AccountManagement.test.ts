@@ -23,6 +23,20 @@ const setup = (balance = 0) => {
   return services;
 };
 describe("AccountManagement", () => {
+  it("copies the account ID without selecting it and reports clipboard errors", async () => {
+    const user = userEvent.setup();
+    const services = setup();
+    const copy = screen.getByRole("button", { name: "复制账户 ID", description: account.name });
+    expect(screen.queryByText(account.id)).toBeNull();
+    await user.click(copy);
+    expect(await navigator.clipboard.readText()).toBe(account.id);
+    expect(services.setSuccessStatus).toHaveBeenCalledWith("账户 ID 已复制。");
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("denied"));
+    await user.click(copy);
+    expect(services.setErrorStatus).toHaveBeenCalledWith(expect.stringContaining("复制失败"));
+    expect(services.selectAccount).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
   it("creates an account from its own draft and routes account selection", async () => {
     const services = setup();
     const user = userEvent.setup();

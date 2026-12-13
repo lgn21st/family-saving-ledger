@@ -113,7 +113,7 @@
                 :aria-current="account.id === selectedAccountId ? 'true' : undefined"
                 @click="services.selectAccount(account.id)"
               >
-                <span class="block truncate text-sm font-semibold text-slate-950">
+                <span :id="`account-label-${account.id}`" class="block truncate text-sm font-semibold text-slate-950">
                   {{ account.name }}
                 </span>
                 <span class="numeric mt-1 block text-xs text-slate-500">
@@ -121,6 +121,20 @@
                 </span>
               </button>
             </div>
+            <button
+              v-if="editingAccountId !== account.id"
+              type="button"
+              class="button-quiet min-h-11 min-w-11 shrink-0"
+              aria-label="复制账户 ID"
+              :aria-describedby="`account-label-${account.id}`"
+              title="复制账户 ID"
+              @click="copyAccountId(account.id)"
+            >
+              <svg aria-hidden="true" class="mx-auto size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="8" y="8" width="13" height="13" rx="2" />
+                <path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1" />
+              </svg>
+            </button>
             <button
               v-if="editingAccountId !== account.id"
               type="button"
@@ -205,6 +219,15 @@ deferPwaReloadWhile(() => Boolean(
   newAccountCurrency.value !== (supportedCurrencies[0] ?? "SGD") ||
   newAccountOwnerId.value !== (selectedChildId.value ?? ""),
 ));
+
+const copyAccountId = async (id: string) => {
+  try {
+    await navigator.clipboard.writeText(id);
+    services.setSuccessStatus("账户 ID 已复制。");
+  } catch {
+    services.setErrorStatus("复制失败，请检查浏览器剪贴板权限。");
+  }
+};
 
 const confirmingAccount = ref<Account | null>(null);
 const closeTrigger = ref<HTMLElement | null>(null);
