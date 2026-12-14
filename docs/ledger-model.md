@@ -16,6 +16,15 @@
 - Account closure and child archival require locked authoritative zero balances.
 - Closing or archiving hides active entities but retains transactions and audit history.
 
+### Trusted family API boundary
+
+The PIN client uses REST and invoker RPCs. Both API roles can still read family data.
+They may insert children, active accounts and non-interest entries, and update only
+the columns used by rename, archival, closure, note and void operations. Settings
+and interest logs are read-only for these roles. Row checks on parent IDs do not
+authenticate the caller. This model is unsuitable for untrusted clients.
+Monthly settlement uses privileged server roles. GraphQL is disabled.
+
 ## Transactions and balances
 
 - Types: `deposit`, `withdrawal`, `transfer_in`, `transfer_out`, `interest`.

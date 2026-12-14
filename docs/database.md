@@ -93,6 +93,10 @@ production 九张业务表，然后在本机 Docker 上启动精简栈并迁移�
 `anon` / `authenticated` 执行，由 postgres cron / `service_role` 结算。
 `supabase/tests/api_privileges.sql` 验证角色权限。
 
+2026-12-15 的 ledger_advisors 迁移收紧了早期全表授权。前端只使用 REST 和调用者权限 RPC，停用 pg_graphql。余额查询固定查找顺序，其余四个相关函数使用空 search_path。家庭 PIN 仍无法提供服务端身份隔离，具体边界见[账本规则](ledger-model.md#trusted-family-api-boundary)。
+
+pg_net 注册于 extensions，队列和函数仍在 net。迁移锁定空队列、保留响应与序列并重建相同版本。若队列非空或锁超时，等待发送完成后再重试。发布后检查行情连续性和双心跳。
+
 ## 永久删除单个账户
 
 日常停用请在页面关闭零余额账户，保留历史。永久删除会清除账户、全部交易（包括已作废记录和请求回执）和利息日志，允许清除非零余额，保留孩子和其他账户。任何关联转账（包括已作废转账）都会阻止操作。
