@@ -248,3 +248,33 @@ pnpm investment:preflight --production
 | 过期、暂停、时段或排序服务未知 | 保留待投和上次估值，检查来源与验收到期日。不得强制成交或改用其他价格 |
 | 清仓换轮、回执超时 | 先用原请求 ID 查询。已有回执即结束。未成交时重新预览，并核对原币额和期号 |
 | 部署后数据异常 | 先暂停，记录计划版本与在途请求，复核备份。仅回退兼容的应用与函数，不撤销已记账事件。恢复副本保持冻结，逐笔核对后另行批准恢复 |
+
+## SPY 独立观察服务
+
+2026-12-15 在已链接生产项目启用 homebank-spy-watch。与 spy-tick 分离，不调用账本 RPC。观察迁移排在尚未上线的投资迁移前，已有完整投资开发库需要先检查待迁移清单再运行 `supabase migration up --include-all`。初次隔离发布使用 `bash scripts/spy-watch-release.sh` 核对 dry-run，仅在待推送内容限于两条 watch 迁移时追加 `--apply`。后续更新函数用 `supabase functions deploy spy-watch --use-api`。
+
+查询使用已链接的生产项目。空结果说明尚无样本，先看 age 和 cron.job_run_details，再看 net._http_response 的状态码。Cron 成功只代表调度 SQL 已完成。超过 5 分钟无样本应检查项目状态、任务、函数日志和数据库连接。不要输出请求头或 Vault 值。
+
+```bash
+supabase db query --remote --read-only --file scripts/sql/spy-watch-status.sql
+```
+
+每分钟调度一次，使用当分钟一次性随机票据。REST、双池和 USDG 每分钟采集，RHSPY 预言机在首轮、发生断档后及每刻钟采集。仅对传输失败等临时异常重试，429 等下一轮。每源预算 30 秒。样本滚动保留 7 天，状态变化保留 365 天。需要跨周比较时每周提前汇总。REST 生成时间不代表成交时间，双池回看最多 3600 个区块。备用双池中间价仅供诊断，不向家庭账户写入。
+
+监控日历采用 [NYSE 常规时段](https://www.nyse.com/trade/hours-calendars)，覆盖 2026 年 12 月至 2027 年底，届时须更新。临时休市需人工核实。休市仍采集，双源均失败仍计故障。正常交易时段检查 REST 生成时间 60 秒、池最近交易 300 秒、双池偏差 0.3%、与 REST 偏差 0.5%。两源失效或偏差连续 3 轮、REST 5 轮、DEX 10 轮触发异常，身份异常等立即触发。连续 3 轮正常或正常休市解除。阈值只用于观察。
+
+### 外部通知（暂未接入）
+
+在 [Healthchecks](https://healthchecks.io/docs/) 建两个 Simple 检查，各设 1 分钟周期、4 分钟宽限，绑定邮件。把两个不同的 hc-ping.com UUID 地址分别保存到本地忽略文件 `.local-spy/alerts.env` 的 SPY_WORKER_URL 和 SPY_MARKET_URL，文件权限 600。仅在确认开启时执行以下命令。
+
+```bash
+supabase secrets set --env-file .local-spy/alerts.env
+```
+
+提交样本后发 worker 心跳，市场异常期间用 market 的 /fail，由外部服务按状态变化通知。请求不带家庭数据。disabled 为未配置，sent 只证明 HTTP 成功。核对两项最近心跳，再用独立测试检查模拟漏报、失败和恢复并确认邮件实际送达。尚未接入时无法在整站停机后主动告警。
+
+暂停使用 `select cron.unschedule('homebank-spy-watch')`，已接入监控时同步暂停检查。恢复前确认 Vault 的 spy_watch_url 为当前生产项目 HTTPS 源地址。仅在目标生产项目启用调度，禁止在开发副本配置生产地址。
+
+```sql
+select cron.schedule('homebank-spy-watch','* * * * *','select spy_watch.dispatch()');
+```

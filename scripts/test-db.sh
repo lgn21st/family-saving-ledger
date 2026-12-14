@@ -74,3 +74,5 @@ run_rollback_test \
   supabase/tests/investment_admin.sql \
   INVESTMENT_ADMIN_TESTS_PASSED \
   "Investment parent command tests"
+
+run_rollback_test supabase/tests/spy_watch.sql SPY_WATCH_TESTS_PASSED "Observer isolation and dispatch"

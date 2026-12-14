@@ -386,3 +386,7 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # The cron caller authenticates with a separate Vault secret inside the handler.
 [functions.spy-tick]
 verify_jwt = false
+
+# Single-use database ticket, no user session.
+[functions.spy-watch]
+verify_jwt = false
