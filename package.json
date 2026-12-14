@@ -15,6 +15,8 @@
     "investment:contribute": "node scripts/spy-admin.mjs contribute",
     "investment:withdraw": "node scripts/spy-admin.mjs withdraw",
     "investment:receipt": "node scripts/spy-admin.mjs receipt",
+    "investment:preflight": "node scripts/spy-preflight.mjs",
+    "investment:simulate-receipts": "node scripts/spy-simulation.mjs receipts",
     "investment:preview": "node scripts/spy-preview.mjs",
     "investment:seed": "node scripts/spy-simulation.mjs seed",
     "investment:simulate": "node scripts/spy-simulation.mjs simulate",

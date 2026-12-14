@@ -46,6 +46,11 @@ try {
   assert.equal(result.gifts, row.pending)
   assert.equal((await sql`select * from investment_quotes`).length, 0)
 
+  const repeat = await (await post(secret)).json()
+  assert.equal(repeat.filled, 0)
+  assert.equal(repeat.gifts, 0)
+  assert.equal((await sql`select * from investment_quotes`).length, 0)
+
   // The same handler with an offline, verified fixture. Only the scratch DB clock changes.
   await sql`create or replace function investment.settlement_time() returns timestamptz
     language sql volatile set search_path='' as $$select '2027-01-11T01:00:00Z'::timestamptz$$`
@@ -76,9 +81,27 @@ try {
     sequencerSince: '2027-01-10T00:00:00Z',
     elapsedMs: 0,
   })
+  const request = () => new Request('http://localhost', { method: 'POST', headers: headers(secret) })
+  const interrupted = await handle(request(), async () => {
+    throw Error('simulated interruption')
+  })
+  assert.equal(interrupted.status, 503)
+  const [pending] = await sql`select count(*)::int as n from investment_entries where shares is null`
+  assert.equal(pending.n, 2)
+  const rotated = await handle(request(), async () => {
+    await sql`update investment.clearance set recovery_seconds=7200`
+    return mock()
+  })
+  assert.equal((await rotated.json()).status, 'session_unverified')
+  const paused = await handle(request(), async () => {
+    await sql`select investment.change_plan('pause')`
+    await sql`select investment.change_plan('resume')`
+    return mock()
+  })
+  assert.equal((await paused.json()).status, 'inactive')
+  assert.equal((await sql`select * from investment_quotes`).length, 0)
   for (const filled of [2, 0]) {
-    const req = new Request('http://localhost', { method: 'POST', headers: headers(secret) })
-    const tick = await (await handle(req, mock)).json()
+    const tick = await (await handle(request(), mock)).json()
     assert.equal(tick.status, 'accepted')
     assert.equal(tick.filled, filled)
   }

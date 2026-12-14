@@ -29,7 +29,7 @@ const paths = {
 const snapshot = "spy-simulation.local";
 if (
   positionals.length !== 1 ||
-  !["seed", "simulate", "run", "test", "edge"].includes(mode) ||
+  !["seed", "simulate", "run", "test", "edge", "receipts"].includes(mode) ||
   (mode !== "simulate" && Object.keys(values).length) ||
   (values.days !== undefined && values.years !== undefined)
 )
@@ -85,13 +85,14 @@ const sql = (input) =>
     input,
     encoding: "utf8",
     maxBuffer: 8e6,
+    stdio: ["pipe", "pipe", "pipe"],
   }).trim();
 const read = (path) => readFileSync(path, "utf8");
 function migrate() {
   const files = readdirSync("supabase/migrations")
     .filter((f) => f.endsWith(".sql") && f !== "20261214080100_investment_transport.sql")
     .sort();
-  const schema = files
+  const parts = files
     .map((f) => {
       const source = read("supabase/migrations/" + f);
       // pg_cron belongs to the host database. Never install or schedule jobs here.
@@ -100,8 +101,28 @@ function migrate() {
             .split("select cron.unschedule")[0]
             .replace("create extension if not exists pg_cron;", "")
         : source;
-    })
-    .join("\n");
+    });
+  if (mode === "test") {
+    const cut = files.indexOf("20261213120000_investment_transfers.sql");
+    assert.ok(cut > 0);
+    sql(`begin;
+      set local client_min_messages=warning;
+      ${parts.slice(0,cut).join("\n")}
+      ${read("scripts/sql/spy-upgrade.sql")}
+      ${parts.slice(cut).join("\n")}
+      do $$begin
+        if (select entries from old_snapshot) is distinct from
+            (select jsonb_agg(to_jsonb(e)-'transaction_id' order by id) from investment_entries e)
+          or (select savings from old_snapshot) is distinct from
+            (select to_jsonb(t)-'investment_kind' from transactions t)
+          or not exists(select from investment.positions where pending_usd=5 and invested_usd=5 and value_usd=5)
+          or exists(select from investment.clearance)
+        then raise exception 'Upgrade changed the ledger'; end if;
+      end$$;
+      rollback;`);
+    process.stdout.write("旧版升级通过 · 储蓄、已投和待投记录一致\n");
+  }
+  const schema = parts.join("\n");
   sql(
     "set client_min_messages=warning;\n" +
       schema +
@@ -257,18 +278,40 @@ function testConcurrency() {
     ],
     { encoding: "utf8" },
   );
-  sql(`begin;
+  const audit = `select jsonb_build_object(
+    'balances',(select jsonb_agg(jsonb_build_array(id,get_account_balance(id)) order by id) from accounts),
+    'positions',(select jsonb_agg(to_jsonb(p) order by child_id) from investment.positions p),
+    'receipts',(select jsonb_agg(investment.receipt(created_by,request_id) order by id)
+      from transactions where investment_kind is not null),
+    'entries',(select jsonb_agg(to_jsonb(e) order by id) from investment_entries e),
+    'quotes',(select jsonb_agg(to_jsonb(q) order by round_id) from investment_quotes q))`;
+  const before = sql(audit);
+  const restored = sql(`begin;
     truncate public.app_users, public.settings, public.investment_plan, public.investment_quotes cascade;
     set local session_replication_role=replica;
     ${dump}
     set local session_replication_role=origin;
+    set local search_path=pg_catalog,public;
     insert into investment.restore_guard values(true);
     ${read("scripts/sql/validate-synced-ledger.sql")}
     set local simulation.instant='2027-01-11 08:15+08';
     do $$begin
       if (select count(*) from public.investment_entries) <> 18 or investment.book_gifts() <> 0 then raise exception 'Frozen copy advanced'; end if;
     end$$;
+    ${audit};
     rollback;`);
+  assert.equal(restored.split("\n").at(-1), before);
+  process.stdout.write("冻结恢复通过 · 余额、持仓、回执、逐笔记录和报价一致\n");
+  const corrupt = (change) => () => sql(`begin;
+    insert into investment.restore_guard values(true);
+    ${change}
+    ${read("scripts/sql/validate-synced-ledger.sql")}
+    rollback;`);
+  assert.throws(corrupt("update investment_entries set shares=shares+1 where source='gift' and shares is not null;"),
+    /份额不一致/);
+  assert.throws(corrupt("update investment_entries set amount_usd=31 where source='contribution';"),
+    /投资与储蓄流水/);
+  assert.equal(sql(audit), before);
   // Reset only this two-child scratch fixture for the transaction-scoped scenarios.
   sql(`delete from investment_entries; delete from investment_quotes; delete from investment_accounts;
        update investment_plan set state='disabled', enabled_at=null;`);
@@ -277,7 +320,11 @@ function testConcurrency() {
 docker("createdb", "-U", "postgres", db);
 try {
   migrate();
-  if (mode === "edge") {
+  if (mode === "receipts") {
+    const result = await testAdmin(sql);
+    writeFileSync(db + ".local", JSON.stringify({ days: 2, scenario: mode, result }));
+    renameSync(db + ".local", snapshot);
+  } else if (mode === "edge") {
     execFileSync("deno", [
       "run", "--no-config", "--no-lock", "--node-modules-dir=none", "--allow-env",
       "--allow-net=127.0.0.1,rpc.mainnet.chain.robinhood.com", "scripts/spy-edge-smoke.ts", db,

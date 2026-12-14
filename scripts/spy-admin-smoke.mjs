@@ -75,6 +75,15 @@ export async function testAdmin(sql) {
   })
   await assert.rejects(execute('withdraw', sell, () => false), /已取消/)
   const prompts = []
+  // A round change after preview must not pay out. Retry with the same request.
+  const changed = () => {
+    const quote = read()
+    if (calls === 2) quote.round = '18446744073709551997'
+    return quote
+  }
+  await assert.rejects(execute('withdraw', sell, () => true, changed), /Preview changed/)
+  assert.equal(Number(run(`select get_account_balance('${account}')`)), 0)
+  calls = 0
   const credit = await execute('withdraw', sell, (word) => {
     prompts.push(word)
     return true
@@ -86,4 +95,11 @@ export async function testAdmin(sql) {
   assert.deepEqual(await execute('receipt', ['--actor', actor, '--request', payout]), credit)
   assert.equal(Number(run(`select get_account_balance('${account}')`)), 280)
   assert.equal((await execute('status')).持仓[0].period, 2)
+  const cards = JSON.parse(run(`select jsonb_agg(read_investment('${actor}',id) order by id)
+    from app_users where role='child'`))
+  assert.equal(cards[0].movements.length, 2)
+  assert.equal(cards[0].value, null)
+  assert.equal(cards[1].family, 10)
+  assert.equal(cards[1].movements.length, 0)
+  return cards
 }

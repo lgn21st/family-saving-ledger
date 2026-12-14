@@ -98,3 +98,14 @@ it("separates pending savings from gifts and keeps the closed period receipt", a
   expect(screen.getByText(/储蓄到账 5500.00 CNY/)).toBeVisible();
   expect(screen.getByText("本期赚了 $745.00")).toBeVisible();
 });
+
+it("keeps the new period empty after redemption without showing gift ordering hints", async () => {
+  const { rpc, mount } = setup();
+  rpc.mockResolvedValueOnce({ data: { ...page, period: 2, value: null, invested: 0, family: 0,
+    shares: "0", pending: 0, profit: null, monthInvested: 0, rows: [], more: false }, error: null });
+  mount();
+  expect(await screen.findByText(/已全部转回/)).toBeVisible();
+  await userEvent.click(screen.getByText(/投资明细/));
+  expect(screen.getByText(/本期累计/)).toHaveTextContent("本期累计 $0.00");
+  expect(screen.queryByText(/按赠予日排列/)).toBeNull();
+});

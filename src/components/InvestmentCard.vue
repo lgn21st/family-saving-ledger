@@ -39,23 +39,24 @@ d="M12 21v-7C5 14 3 9 3 5c6 0 9 3 9 9 0-7 3-11 10-11 0 7-4 11-10 11M6 21h12"
           投资明细 · 第 {{ data.period }} 期
           <span aria-hidden="true" class="text-lg group-open:rotate-180">⌄</span>
         </summary>
-        <p>本月已投 {{ money(data.monthInvested) }} · 累计 {{ money(data.invested) }}</p>
+        <p>本月已投 {{ money(data.monthInvested) }} · 本期累计 {{ money(data.invested) }}</p>
         <p>持有 {{ data.shares }} 份</p>
         <p v-if="data.published" class="mt-1 text-xs">每份 ${{ price(data.price) }} · {{ stamp(data.published) }}</p>
         <details v-if="data.movements?.length" class="mt-2 rounded-xl bg-white/70 px-3">
-          <summary class="cursor-pointer py-3 font-semibold">追加与转回记录 · {{ data.movements.length }} 笔</summary>
+          <summary class="min-h-11 cursor-pointer py-3 font-semibold">追加与转回记录 · {{ data.movements.length }} 笔</summary>
           <ol class="divide-y divide-brand-200">
             <li v-for="item in data.movements" :key="item.id" class="py-2">
               <p>第 {{ item.period }} 期 · {{ item.kind === "payout" ? "全部转回" : "我追加了" }} {{ money(item.usd) }}</p>
-              <p class="text-xs">{{ stamp(item.created) }} · 储蓄{{ item.kind === "payout" ? "到账" : "扣款" }} {{ item.local.toFixed(2) }} {{ item.currency }}</p>
+              <p class="mt-1 text-xs text-slate-600">{{ stamp(item.created) }}</p>
+              <p class="text-xs">储蓄{{ item.kind === "payout" ? "到账" : "扣款" }} {{ item.local.toFixed(2) }} {{ item.currency }}</p>
               <p v-if="item.profit !== null">本期{{ item.profit === 0 ? "不赚不亏" : (item.profit < 0 ? "亏了 " : "赚了 ") + money(Math.abs(item.profit)) }}</p>
               <p v-if="item.published" class="text-xs">{{ item.shares }} 份 · 每份 ${{ price(item.price) }} · {{ stamp(item.published) }} 报价</p>
               <p v-else class="text-xs">{{ stamp(item.due) }} 起等待买入</p>
             </li>
           </ol>
         </details>
-        <p class="mt-2 text-xs text-slate-600">按赠予日排列，时间采用 {{ data.timezone }}</p>
-        <ol class="mt-2 divide-y divide-brand-200">
+        <p v-if="data.rows.length" class="mt-2 text-xs text-slate-600">按赠予日排列，时间采用 {{ data.timezone }}</p>
+        <ol v-if="data.rows.length" class="mt-2 divide-y divide-brand-200">
           <li v-for="row in data.rows" :key="row.day" class="py-2">
             <p class="flex justify-between gap-2"><span>{{ row.day }}</span>家人送 {{ money(row.amount) }}</p>
             <template v-if="row.published">

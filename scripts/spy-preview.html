@@ -15,6 +15,7 @@
         await fetch("/snapshot.json")
       ).json();
       const labels = {
+        receipts: "清仓回执与无储蓄账户",
         flat: "价格不变",
         rise: "持续上涨",
         fall: "持续下跌",
