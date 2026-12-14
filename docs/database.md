@@ -232,7 +232,7 @@ pnpm investment:preflight --dev
 pnpm investment:preflight --production
 ```
 
-两者使用本机 .local-spy 观察日志与目标库的 status，摘要不打印家庭成员和账户明细。退出码 1 表示无法完成检查，2 表示有待核验项，0 表示可进入人工复核。开发库始终标记为演练。预检不会写入验收记录、发起成交、注册任务或启用计划。
+本机自动采样已停用。以下为 4D 历史预检，当前 5C 使用 `pnpm market:report`，不得以报告代替上线许可。两者使用本机 .local-spy 观察日志与目标库的 status，摘要不打印家庭成员和账户明细。退出码 1 表示无法完成检查，2 表示有待核验项，0 表示可进入人工复核。开发库始终标记为演练。预检不会写入验收记录、发起成交、注册任务或启用计划。
 
 自动检查采用保守的观察标准。最近一次采样距今不超过 30 分钟，最近连续样本覆盖七天，每个 15 分钟时段至少有一个品种、精度、链、代理、轮次、价格和暂停标识齐全的样本。按纽约时区检查周日 18:00 前一格及其后 24 小时，要求读到复市后发布的新轮次。旧缺口单独保留。特殊休市、假日复市延期或采样中断均需人工解释并延长观察。只读检查不会代替数据库成交校验。观察结束后应保留原日志和当时报告，过期报告不能证明当前行情正常。
 
@@ -255,7 +255,7 @@ pnpm investment:preflight --production
 
 ## SPY 独立观察服务
 
-2026-12-15 在已链接生产项目启用 homebank-spy-watch。与 spy-tick 分离，不调用账本 RPC。观察迁移排在尚未上线的投资迁移前，已有完整投资开发库需要先检查待迁移清单再运行 `supabase migration up --include-all`。初次隔离发布使用 `bash scripts/spy-watch-release.sh` 核对 dry-run，仅在待推送内容限于watch 迁移时追加 `--apply`。后续更新函数用 `supabase functions deploy spy-watch --use-api`。
+2026-12-15 在已链接生产项目启用 homebank-spy-watch。与 spy-tick 分离，不调用账本 RPC。观察迁移排在尚未上线的投资迁移前，已有完整投资开发库需要先检查待迁移清单再运行 `supabase migration up --include-all`。初次隔离发布使用 `bash scripts/spy-watch-release.sh` 核对 dry-run，仅在待推送内容限于已审查的观察与安全维护迁移时追加 `--apply`。后续更新函数用 `supabase functions deploy spy-watch --use-api`。
 
 查询使用已链接的生产项目。空结果说明尚无样本，先看 age 和 cron.job_run_details，再看 net._http_response 的状态码。Cron 成功只代表调度 SQL 已完成。超过 5 分钟无样本应检查项目状态、任务、函数日志和数据库连接。不要输出请求头或 Vault 值。
 
@@ -267,7 +267,11 @@ supabase db query --remote --read-only --file scripts/sql/spy-watch-status.sql
 
 监控日历采用 [NYSE 常规时段](https://www.nyse.com/trade/hours-calendars)，覆盖 2026 年 12 月至 2027 年底，届时须更新。临时休市需人工核实。休市仍采集，双源均失败仍计故障。正常交易时段检查 REST 生成时间 60 秒、池最近交易 300 秒、双池偏差 0.3%、与 REST 偏差 0.5%。两源失效或偏差连续 3 轮、REST 5 轮、DEX 10 轮触发异常，身份异常等立即触发。连续 3 轮正常或正常休市解除。阈值只用于观察。
 
-### 外部通知（暂未接入）
+### 外部通知
+
+2026-12-15 已通过生产项目 Edge Function Secrets 接入 Healthchecks.io 账户邮件。homebank-spy-worker 对应 SPY_WORKER_URL，homebank-spy-market 对应 SPY_MARKET_URL。两项均为 Simple，每分钟一次，宽限 4 分钟。最后成功心跳约 5 分钟后仍未收到信号会触发超时。主动 /fail 无需等待宽限结束。两项同时超时时先检查采集服务和网络。仅 market 异常时查 spy_watch.events 的 reason 和最近行情。
+
+生产地址直接保存在 Supabase，未在本地保留。轮换时优先在 Dashboard 更新同名 Secret，确认两项都收到新心跳后再暂停旧检查。以下为 CLI 备用流程。
 
 在 [Healthchecks](https://healthchecks.io/docs/) 建两个 Simple 检查，各设 1 分钟周期、4 分钟宽限，绑定邮件。把两个不同的 hc-ping.com UUID 地址分别保存到本地忽略文件 `.local-spy/alerts.env` 的 SPY_WORKER_URL 和 SPY_MARKET_URL，文件权限 600。仅在确认开启时执行以下命令。
 
@@ -275,7 +279,7 @@ supabase db query --remote --read-only --file scripts/sql/spy-watch-status.sql
 supabase secrets set --env-file .local-spy/alerts.env
 ```
 
-提交样本后发 worker 心跳，市场异常期间用 market 的 /fail，由外部服务按状态变化通知。请求不带家庭数据。disabled 为未配置，sent 只证明 HTTP 成功。核对两项最近心跳，再用独立测试检查模拟漏报、失败和恢复并确认邮件实际送达。尚未接入时无法在整站停机后主动告警。
+提交样本后发 worker 心跳，市场异常期间用 market 的 /fail，由外部服务按状态变化通知。请求不带家庭数据。disabled 为未配置，sent 只证明 HTTP 成功。核对两项最近心跳，再用独立测试检查模拟漏报、失败和恢复并确认邮件实际送达。演练后暂停测试检查，避免反复超时。
 
 暂停使用 `select cron.unschedule('homebank-spy-watch')`，已接入监控时同步暂停检查。恢复前确认 Vault 的 spy_watch_url 为当前生产项目 HTTPS 源地址。仅在目标生产项目启用调度，禁止在开发副本配置生产地址。
 
