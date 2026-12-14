@@ -13,3 +13,9 @@ PIN 登录和当前 RLS 模型只适合可信家人，不要当成公开多租�
 | [架构](docs/architecture.md) | 状态所有权、依赖与生命周期 |
 | [账本规则](docs/ledger-model.md) | 角色、交易、余额与结息不变量 |
 | [Home Bank 2.0](docs/home-bank-2.md) | 储蓄界面改造范围、交互与验收 |
+
+## SPY 生产行情报告
+
+在已关联生产项目且已登录 Supabase CLI 的仓库运行 `pnpm market:report`。默认查询最近 7 天，可用 `pnpm market:report --days 1` 指定 1 至 45 天。查询只读，无需启动 Docker。将结果保存为 Markdown 可用 `pnpm market:report > market-report.md`。
+
+按新加坡时间显示，区间从首个可用样本或所选窗口起点开始，统计已结束的分钟，最新状态则包含当前分钟。告警次数按进入 DOWN 的次数统计，告警分钟包含恢复观察期。单池统计仅用于分析，未改变生产验证规则。
