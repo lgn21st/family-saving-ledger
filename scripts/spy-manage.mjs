@@ -31,7 +31,7 @@ export async function manage(args, question, print = s => process.stdout.write(s
   const name = item => safe(item.name) + ' · ' + item.id.slice(-6)
   const summary = c => {
     const p = position(c.id)
-    return p ? `${name(c)} · 第 ${p.period} 期 · 已投 ${usd(p.invested_usd)} · 待投 ${usd(p.pending_usd)} · 最近市值 ${usd(p.value_usd)} · 报价 ${safe(p.published_at ?? '无')}` : name(c) + ' · 尚未开户'
+    return p ? `${name(c)} · 第 ${p.period} 期 · 已投 ${usd(p.invested_usd)} · 待投 ${usd(p.pending_usd)} · 可转回 ${usd(p.value_usd == null && Number(p.shares) > 0 ? null : Number(p.value_usd) + Number(p.pending_usd))} · 报价 ${safe(p.published_at ?? '无')}` : name(c) + ' · 尚未开户'
   }
   print(`计划${plan.frozen ? '已冻结' : plan.state === 'active' ? '运行中' : '未运行'}`)
   const loadRequest = () => existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
@@ -113,7 +113,9 @@ export async function manage(args, question, print = s => process.stdout.write(s
     if (!data.期号) return print('预览会结算全家到期资金，取消清仓也会保留这些成交。')
     print(`第 ${op.period} 期 · ${buy ? '追加' : '全额清仓'} ${usd(data.美元金额)} · 请求 ${op.request}`)
     const q = data.清仓预览
-    if (q) print(`${q.shares} 份 · 每份 ${q.price} USD · ${q.published} · 清仓后继续每日定投`)
+    if (q?.pending) print(`待买入 ${usd(q.pending)} 按原金额转回，已包含在总额中。`)
+    if (q && !q.shares) print('本期尚未买入，无需报价。清仓后继续每日定投。')
+    else if (q) print(`${q.shares} 份 · 每份 ${q.price} USD · ${q.published} · 清仓后继续每日定投`)
     else print('确认后立即扣款，下一家庭日 08:00 起等待买入。')
   }
   const confirm = async word => {

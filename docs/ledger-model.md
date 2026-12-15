@@ -100,7 +100,7 @@ Treat migration files as the source of truth for exact signatures.
 - `read_investment(actor, child, before)` is read-only. An active parent may read a single active child. An active child may read only their own position. Actor IDs follow the existing trusted PIN model and do not authenticate an untrusted caller.
 - Return null for a disabled plan or missing account. Read current holdings and separate cross-period receipts. Paginate gifts by exclusive family day, ten rows at a time. Quote prices and shares travel as decimal strings. Pending gifts are excluded from monthly contributions, funded principal and profit.
 
-## SPY savings movements (3)
+## SPY savings movements (3, oracle simulation)
 
 - Only the private backend can create linked movements. An active parent and request UUID identify a receipt across all savings commands. An exact retry returns the original result before checking new periods or quotes. Changed inputs fail.
 - Debit the child's active savings account immediately. Record the independently agreed USD amount as pending until the next family day at 08:00. No FX conversion. Pending orders prevent closure, earn no savings interest and have no investment profit.
@@ -118,12 +118,12 @@ Treat migration files as the source of truth for exact signatures.
 - Production activation checks environment-specific clearance and scheduler credentials. Revalidate family membership, local date and generation under lock. Schedule and enqueue the first tick atomically with activation. A retry never resumes a paused plan.
 - Automatic settlement and redemption use the same expiring market configuration. Redemption preview may commit due fills. Confirmation requires another observation. Once committed, matching requests return the original receipt even across periods.
 
-## Production watch settlement (5D)
+## 生产每日参考价与清仓
 
-- The project binding and minute job are environment-local. Under the plan lock, active unfrozen accounts accrue gifts even without a sample. Pause prevents both operations. Resume catches up missing days.
-- Use only the newest spy_watch sample with reason ok and down false. The collector verifies the Token, regular session, USDG and both pools. No diagnostic fallback. Sample age is at most 90 seconds and publication age at most 120 seconds. Reject pre-open publications, execution after close and price history regression.
-- The proxy field identifies REST plus the SPY Token address. Round is the UTC minute, block is the verification height, answer is the Token bid/ask midpoint rounded to eight decimals. Keep the first accepted quote. Fill each due row once using the original 18-place rule.
-- Payout confirmation rechecks the same sample and terms at a later database time. A changed minute requires another preview. No independent oracle request.
+- 从纽约 2026-12-15 交易日起，计划锁串行处理补赠、定价和转回。每个纽约交易日 10:00 起至正常或提前收市前最多记一次，取结算任务看到的首个合格 SPY Token 买卖中间价。记录原有来源、分钟、区块和八位价格。休市、日历未知或无合格价时顺延，不回填旧报价。
+- 采集验证资产、币种、合约、停牌和报价，数据库要求明确未暂停、发布不早于定价窗口、采样时价龄不超过 60 秒、结算时样本不超过 90 秒且价龄不超过 120 秒、价差不超过 0.2%。双池仅用于诊断。到期时间不晚于报价发布时间的本期资金逐笔换算 18 位份额。
+- 家长任何时段可预览全额转回。最近已记价格乘全部份额，四舍五入到美分，再加本期全部未买入金额，含尚未到期的追加。纯现金无需报价。预览会补赠，不触发买入。五分钟内按原期号、计划版本、请求、金额、份额和报价复核，变化需重新确认。原币到账金额由家长指定。一次入账并换期，重试返回原回执。
+- 旧期未买入行保留空报价和空份额，表示已原额退回。纯现金兑付行同样没有成交份额。只有 investment.pending_entries 中的当前期未成交赠予和追加可继续买入。已兑付本金不产生盈亏，日历跨期连续。
 
 ## 投资历史与账户总额
 

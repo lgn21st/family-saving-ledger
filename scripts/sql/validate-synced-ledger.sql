@@ -82,7 +82,6 @@ begin
     where a.child_id is null or e.period > a.period
        or e.family_day < (a.opened_at at time zone a.timezone)::date
        or (e.source <> 'payout' and e.due_at <> investment.due_time(a.opened_at, a.timezone, e.family_day))
-       or (e.period < a.period and e.quote_round is null)
        or (e.source='payout' and e.period=a.period)
   ) or exists (
     select from public.investment_entries e join public.investment_accounts a using (child_id)
@@ -102,7 +101,7 @@ begin
     left join public.investment_quotes q on q.round_id = e.quote_round
     where e.quote_round is not null and (q.round_id is null or q.published_at < e.due_at
       or (e.source <> 'payout' and e.shares <> investment.units(e.amount_usd, q.answer))
-      or (e.source='payout' and (e.amount_usd <> round(e.shares*q.answer*1e-8,2) or e.due_at <> q.published_at)))
+      or (e.source='payout' and (e.due_at <> q.published_at)))
   ) then
     raise exception '投资成交缺少有效报价或份额不一致';
   end if;
@@ -120,7 +119,7 @@ begin
         or (t.request_input->>3)::numeric is distinct from t.amount
         or (case when e.source='payout' then t.request_input#>>'{5,usd}' else t.request_input->>4 end)::numeric
              is distinct from e.amount_usd
-        or a.currency <> t.currency or (not a.is_active and e.quote_round is null)
+        or a.currency <> t.currency or (not a.is_active and exists(select from investment.pending_entries where id=e.id))
         or t.type <> case when e.source='payout' then 'deposit' else 'withdrawal' end)))
   ) or exists (
     select from public.investment_accounts a where a.period-1 <> (select count(*)
@@ -128,7 +127,13 @@ begin
   ) or exists (
     select from public.investment_entries e join public.investment_accounts a using(child_id)
     where e.period<a.period group by e.child_id,e.period
-    having sum(case when source='payout' then -shares else shares end) <> 0
+    having count(*) filter(where source='payout')<>1
+      or coalesce(sum(case when source='payout' then -shares else shares end),0)<>0
+      or sum(amount_usd) filter(where source='payout') is distinct from
+        coalesce(sum(amount_usd) filter(where source<>'payout' and quote_round is null),0)
+        + coalesce((select round(p.shares*q.answer*1e-8,2) from public.investment_entries p
+            join public.investment_quotes q on q.round_id=p.quote_round
+            where p.child_id=e.child_id and p.period=e.period and p.source='payout'),0)
   ) then raise exception '投资与储蓄流水或清仓份额不一致'; end if;
 end
 $$;

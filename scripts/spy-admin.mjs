@@ -197,7 +197,7 @@ export async function admin(args, open = connect, ask = confirm, read = sample, 
       true,
     )
   }
-  if (!isBuy) {
+  if (!isBuy && preview.uptimeFeed !== null) {
     print({ 操作: '预览会结算家庭到期款，尚不兑付', 孩子: child, 账户: account, 到账金额: v.amount })
     check(await ask('PREVIEW'), '已取消')
   }
@@ -234,7 +234,7 @@ export function reportError(error) {
     'Preview changed': '预览已变化，请重新核对',
     'Not cleared': '行情尚未验收或验收已过期',
     'Insufficient balance': '储蓄余额不足',
-    'Position not ready': '没有可清仓持仓或仍有待投资金',
+    'Position not ready': '没有可转回余额或持仓暂时无法估值',
     'Fresh verified quotation required': '当前没有有效报价，请在交易时段重试',
     'Quote rejected': '报价暂不可用，请核对时段、暂停和恢复状态',
     'Request mismatch': '请求 ID 已用于不同操作',
