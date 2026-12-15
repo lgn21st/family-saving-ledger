@@ -124,3 +124,9 @@ Treat migration files as the source of truth for exact signatures.
 - Use only the newest spy_watch sample with reason ok and down false. The collector verifies the Token, regular session, USDG and both pools. No diagnostic fallback. Sample age is at most 90 seconds and publication age at most 120 seconds. Reject pre-open publications, execution after close and price history regression.
 - The proxy field identifies REST plus the SPY Token address. Round is the UTC minute, block is the verification height, answer is the Token bid/ask midpoint rounded to eight decimals. Keep the first accepted quote. Fill each due row once using the original 18-place rule.
 - Payout confirmation rechecks the same sample and terms at a later database time. A changed minute requires another preview. No independent oracle request.
+
+## 投资历史与账户总额
+
+账户总额为本期持仓市值加待买入金额。累计本金包含家人赠予和个人追加，追加从储蓄扣款日计入，成交后只改变持有形式。盈亏只计算已成交部分。
+
+选中 SPY 时调用 `read_investment_history`，沿用 `read_investment` 的身份及可见性检查。按开户时区和期号计算每日余额，使用当日结束前最后一笔有效报价，缺价沿用前值。清仓日保留兑付报价，下一期独立起算。历史按账本归属日还原，补赠归回原日，不记录当时屏幕快照。明细含各期赠予和储蓄回执。

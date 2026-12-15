@@ -24,6 +24,11 @@ begin
     raise exception 'Sibling access allowed';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform public.read_investment_history(b,a);
+    raise exception 'Sibling history allowed';
+  exception when insufficient_privilege then null;
+  end;
   result := public.read_investment(a,a);
   if result is null or result is distinct from public.read_investment(parent_id,a)
     or result->>'value' is not null or result->>'profit' is not null
@@ -41,6 +46,10 @@ begin
   result := public.read_investment(parent_id,a);
   if not (result @> '{"paused":true,"previousPrice":true,"value":10,"family":10,"personal":0,"pending":45,"profit":0,"shares":"0.013333333333333334"}')
     then raise exception 'Invalid paused valuation'; end if;
+  result := public.read_investment_history(a,a);
+  if jsonb_array_length(result->'rows')<>11 or result->>'more'<>'false'
+    or not (result->'trend' @> '[{"day":"2025-01-01","principal":5,"total":5},{"day":"2025-01-02","total":10},{"day":"2025-01-11","principal":55,"total":55}]')
+    then raise exception 'Incomplete gift history'; end if;
   raise exception 'INVESTMENT_READ_TESTS_PASSED';
 end
 $test$;

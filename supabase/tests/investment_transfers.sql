@@ -110,6 +110,11 @@ begin
     or investment.transfer(p,c,s,'contribution',40,30,r) is distinct from receipt
     or not (public.read_investment(c,c) @> '{"period":2,"pending":5}') or public.get_account_balance(d)<>5500
     then raise exception 'Replay changed ledger'; end if;
+  if not (public.read_investment_history(c,c)->'trend' @>
+    '[{"period":1,"day":"2026-12-11","principal":35,"total":35},
+      {"period":1,"day":"2026-12-14","principal":50,"total":795},
+      {"period":2,"day":"2026-12-15","principal":5,"total":5}]')
+    then raise exception 'Incorrect period history'; end if;
   -- Exercise the real month-end procedure against a fixed December.
   execute replace(pg_get_functiondef('public.run_monthly_interest_impl()'::regprocedure),
     'now()',quote_literal('2027-01-01 10:00+08')||'::timestamptz');

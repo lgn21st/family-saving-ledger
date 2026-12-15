@@ -10,7 +10,7 @@ begin
     raise exception 'Expected an empty scratch database';
   end if;
   foreach f in array array['investment.market_config(text)','investment.admin_plan(text,text,jsonb)','investment.admin_status(text)','investment.book_gifts()','investment.change_plan(text)',
-      'investment.settlement_time()','public.read_investment(uuid,uuid,date)']::regprocedure[]
+      'investment.settlement_time()','public.read_investment(uuid,uuid,date)','public.read_investment_history(uuid,uuid)']::regprocedure[]
   loop
     execute replace(replace(pg_get_functiondef(f),'clock_timestamp()', 'simulation.instant()'),
       'statement_timestamp()', 'simulation.instant()');
@@ -30,9 +30,6 @@ declare
   q public.investment_quotes;
   child uuid;
   summary jsonb;
-  page jsonb;
-  history jsonb;
-  cursor_day date;
   output jsonb := '[]';
 begin
   if exists(select from investment_accounts) or exists(select from investment_entries)
@@ -54,19 +51,9 @@ begin
   if prices[cardinality(prices)] is distinct from 0 and investment.settle(g,q,'RHSPY / USD',true,false,true) <> 0
     then raise exception 'Duplicate fill'; end if;
   for child in select child_id from investment_accounts order by child_id loop
-    summary := public.read_investment(child,child);
-    if summary is distinct from public.read_investment('00000000-0000-0000-0000-000000000001',child)
+    summary := public.read_investment_history(child,child);
+    if summary is distinct from public.read_investment_history('00000000-0000-0000-0000-000000000001',child)
       then raise exception 'Inconsistent views'; end if;
-    page := summary;
-    history := '[]';
-    while true loop
-      history := history || (page->'rows');
-      exit when not (page->>'more')::boolean;
-      cursor_day := (page#>>'{rows,-1,day}')::date;
-      page := public.read_investment(child,child,cursor_day);
-      if (page#>>'{rows,0,day}')::date >= cursor_day then raise exception 'Cursor stalled'; end if;
-    end loop;
-    summary := jsonb_set(summary,'{rows}',history);
     output := output || jsonb_build_array(summary);
   end loop;
   return output;

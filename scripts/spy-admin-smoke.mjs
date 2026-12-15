@@ -125,7 +125,7 @@ export async function testAdmin(sql) {
   assert.deepEqual(await execute('receipt', ['--actor', actor, '--request', savedPayout]), credit)
   assert.equal(Number(run(`select get_account_balance('${account}')`)), 280)
   assert.equal((await execute('status')).持仓[0].period, 2)
-  const cards = JSON.parse(run(`select jsonb_agg(read_investment('${actor}',id) order by id)
+  const cards = JSON.parse(run(`select jsonb_agg(read_investment_history('${actor}',id) order by id)
     from app_users where role='child'`))
   assert.equal(cards[0].movements.length, 2)
   assert.equal(cards[0].value, null)

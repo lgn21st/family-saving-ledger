@@ -178,6 +178,8 @@ function simulate(count, kind) {
       Math.round((value - child.invested) * 100) / 100,
     );
     assert.equal(child.rows.length, count);
+    assert.equal(child.trend.at(-1).principal, count * 5);
+    assert.equal(child.trend.at(-1).total, value + waiting * 5);
     if (kind === "outage" && count >= 11) {
       // Jan 9 and 10 are a weekend. The first available price is Jan 11.
       for (const row of child.rows.slice(count - 11, count - 1)) {
