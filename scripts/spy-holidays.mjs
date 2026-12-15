@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { problem, restQuote, transition } from "../supabase/functions/spy-watch/market.mjs";
+import { problem, restQuote, dailyHealth } from "../supabase/functions/spy-watch/market.mjs";
 
 // Use the production collector's checks and SQL settlement, without network or wall-clock waits.
 export function testHolidays(sql) {
@@ -8,7 +8,7 @@ export function testHolidays(sql) {
     insert into investment.watch_project(project) values('aaaaaaaaaaaaaaaaaaaa');
     do $$begin perform investment.change_plan('enable'); end$$;`];
   const expected = [];
-  let health, previousSlot;
+
   function tick(time, pending, invested, fault = "", price = 500) {
     const now = Date.parse(time + "+08:00");
     const slot = Math.floor(now / 60000);
@@ -27,9 +27,7 @@ export function testHolidays(sql) {
       const reason = problem(data, now);
       const faults = { stale: "rest", one: "dex", halt: "rest", gap: "divergence" };
       if (fault) assert.equal(reason, faults[fault], time);
-      const prior = previousSlot === slot - 1 ? health : health?.down ? { down: true } : null;
-      health = transition(prior, reason);
-      previousSlot = slot;
+      const health = dailyHealth(data, now, 'ok');
       steps.push(`insert into spy_watch.samples(slot,finished,data,health) values
         (${slot},simulation.instant(),'${JSON.stringify(data)}','${JSON.stringify(health)}');`);
     }
@@ -43,7 +41,7 @@ export function testHolidays(sql) {
 
   tick("2026-12-24T08:00", 5, 0, "missing");
   tick("2026-12-24T22:30", 5, 0); // publication at 09:29:55 NY
-  tick("2026-12-24T22:31", 0, 5);
+  tick("2026-12-24T23:01", 0, 5);
   tick("2026-12-25T01:59", 0, 5);
   // The last sample is still fresh when the session closes.
   tick("2026-12-25T02:00", 0, 5, "missing");
@@ -55,7 +53,7 @@ export function testHolidays(sql) {
   tick("2026-12-27T23:00", 15, 5);
   tick("2026-12-28T22:29", 20, 5);
   for (const [i, fault] of ["stale", "one", "halt", "gap", "gap", "gap", "", "", ""].entries())
-    tick("2026-12-28T22:3" + i, i < 8 ? 20 : 0, i < 8 ? 5 : 25, fault, 625);
+    tick("2026-12-28T23:0" + i, i < 1 ? 20 : 0, i < 1 ? 5 : 25, fault, 625);
 
   // No ticks for two full days. Catch up all gifts without using the last quote.
   tick("2026-12-31T08:00", 15, 25, "missing");
@@ -66,8 +64,8 @@ export function testHolidays(sql) {
   tick("2027-01-02T23:00", 10, 40);
   tick("2027-01-03T23:00", 15, 40);
   tick("2027-01-04T22:30", 20, 40);
-  tick("2027-01-04T22:31", 0, 60, "", 400);
-  tick("2027-01-04T22:34", 0, 60, "missing", 400);
+  tick("2027-01-04T23:01", 0, 60, "", 400);
+  tick("2027-01-04T23:04", 0, 60, "missing", 400);
   steps.push(`select count(*),sum(shares),count(distinct (child_id,family_day))
       from investment_entries;
     select count(*) from investment_quotes;
@@ -76,17 +74,17 @@ export function testHolidays(sql) {
     rollback;`);
   const rows = sql(steps.join("\n")).split("\n");
   const accepted = new Set([
-    "2026-12-24T22:31", "2026-12-25T01:59", "2026-12-28T22:38",
-    "2027-01-01T04:59", "2027-01-04T22:31",
+    "2026-12-24T23:01", "2026-12-28T23:01",
+    "2027-01-01T04:59", "2027-01-04T23:01",
   ]);
   for (const { time, pending, invested } of expected) {
     const status = accepted.has(time) ? "accepted" : "waiting";
     assert.equal(rows.shift(), status, time);
-    assert.equal(rows.shift(), status, time + " retry");
+    assert.equal(rows.shift(), "waiting", time + " retry");
     assert.deepEqual(rows.shift().split("|").map(Number), [2, pending, pending, invested, invested], time);
     assert.equal(rows.shift(), "0", time + " duplicate fill");
   }
-  // Per child: 4 gifts at 500, 4 at 625 and 4 at 400. Five accepted minutes.
+  // Per child: 4 gifts at 500, 4 at 625 and 4 at 400. Four daily marks.
   assert.deepEqual(rows.shift().split("|").map(Number), [24, 0.244, 24]);
   assert.equal(Number(rows.shift()), accepted.size);
   // The December 31 US fill occurs on January 1 in Singapore.

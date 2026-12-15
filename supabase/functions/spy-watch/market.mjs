@@ -102,7 +102,14 @@ async function chain() {
       .match(/.{64}/g)
       .map((x) => BigInt('0x' + x))
   }
-  const [logs, slots, fx, paused] = await Promise.all([
+  const [paused] = await call(token, '0x7706ba52', 1)
+  const diagnostics = await poolsAt(head, block, call).catch(() => ({ pools: [], valid: false }))
+  if ((await block(head.number)).hash !== head.hash) throw Error('reorg')
+  return { height: Number(head.number), hash: head.hash, paused: paused !== 0n, ...diagnostics }
+}
+
+async function poolsAt(head, block, call) {
+  const [logs, slots, fx] = await Promise.all([
     rpc('eth_getLogs', {
       address: '0x8366a39cc670b4001a1121b8f6a443a643e40951',
       topics: [swap, pools],
@@ -119,7 +126,6 @@ async function chain() {
       ),
     ),
     call('0x61B7e5650328764B076A108EFF5fa7282a1B9aD2', '0xfeaf968c', 5),
-    call(token, '0x7706ba52', 1),
   ])
   const quotes = await Promise.all(
     pools.map(async (p, i) => {
@@ -133,12 +139,8 @@ async function chain() {
       }
     }),
   )
-  if ((await block(head.number)).hash !== head.hash) throw Error('reorg')
   return {
-    height: Number(head.number),
-    hash: head.hash,
     pools: quotes,
-    paused: paused[0] !== 0n,
     usd: Number(fx[1]) / 1e8,
     updated: Number(fx[3]),
     valid: fx[0] > 0n && fx[4] >= fx[0],
@@ -237,17 +239,10 @@ export function problem({ rest, dex }, now) {
   return usable.length === 2 ? 'ok' : 'dex'
 }
 
-export function transition(prev, reason) {
-  const good = reason === 'ok' || reason === 'closed'
-  const count = prev?.reason === reason ? Math.min(prev.count + 1, 100) : 1
-  const bad = good ? 0 : (prev?.bad ?? 0) + 1
-  const limit = { critical: 1, offline: 3, rest: 5, dex: 10, divergence: 3 }[
-    reason
-  ]
-  const down = good
-    ? Boolean(prev?.down && count < 3)
-    : Boolean(prev?.down || count >= limit || bad >= 10)
-  return { reason, count, bad, down }
+export function dailyHealth(data, now, settlement) {
+  const diagnostic = problem(data, now)
+  const down = !['ok', 'closed'].includes(settlement)
+  return { reason: down ? settlement : diagnostic, diagnostic, down }
 }
 
 export async function ping(url, down) {

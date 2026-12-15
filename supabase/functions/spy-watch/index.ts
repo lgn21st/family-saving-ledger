@@ -1,13 +1,10 @@
 import postgres from 'npm:postgres@3.4.7'
 import {
-  bounded,
   reference,
   collect,
   ping,
-  problem,
-  transition,
+  dailyHealth,
 } from './market.mjs'
-import { sample } from '../spy-tick/oracle.mjs'
 
 Deno.serve(async (request) => {
   const slot = Number(request.headers.get('x-watch-slot'))
@@ -27,26 +24,16 @@ Deno.serve(async (request) => {
     const claim = await db`delete from spy_watch.tickets where slot=${slot}
       and digest=encode(extensions.digest(${ticket}::text,'sha256'),'hex') returning slot`
     if (!claim.length) return new Response(null, { status: 403 })
-    const [{ health: previous, slot: last } = { health: null, slot: null }] =
-      await db`select health,slot from spy_watch.samples order by slot desc limit 1`
-    const check = slot % 15 === 0 || !last || Number(last) !== slot - 1
-    const [data, oracle] = await Promise.all([
-      collect(),
-      check ? bounded(() => sample(undefined)) : null,
-    ])
-    const health = transition(
-      Number(last) === slot - 1
-        ? previous
-        : previous?.down
-          ? { down: true }
-          : null,
-      problem(data, Date.now()),
-    )
+    const data = await collect()
+    const [{ health: previous, settlement }] = await db`
+      select (select health from spy_watch.samples order by slot desc limit 1) health,
+        investment.daily_health() settlement`
+    const health = dailyHealth(data, Date.now(), settlement)
     if (Date.now() / 60000 >= slot + 1)
       return new Response(null, { status: 504 })
     await db.begin(async (tx) => {
       await tx`insert into spy_watch.samples(slot,data,health)
-        values(${slot},${db.json({ ...data, oracle, reference: reference(data, health.reason) })}::jsonb,${db.json(health)}::jsonb)`
+        values(${slot},${db.json({ ...data, reference: reference(data, health.diagnostic) })}::jsonb,${db.json(health)}::jsonb)`
       if (previous?.down !== health.down || previous?.reason !== health.reason)
         await tx`insert into spy_watch.events(slot,health) values(${slot},${db.json(health)}::jsonb)`
     })

@@ -4,13 +4,16 @@
 
 先应用 `20261215120000_investment_history.sql` 并验证 `read_investment_history`，再发布前端。旧版首页仍可使用原摘要接口。新增索引和只读查询不改变持仓、定投、调度或清仓。
 
-## 生产结算（5D）
+## 生产每日定价（20261215180000）
 
 生产使用 spy-watch 和独立的 homebank-spy-settle。下文 4B 至 4D 的 Chainlink 凭据、spy-tick 调度和本机历史预检只适用于旧方案演练。不要在生产启用第二个定价任务。
 
-- 用 `pnpm investment:status --production` 核对家庭、时区、冻结标志、任务、待投和最后报价。用 `pnpm market:report --days 1` 核对采集。两个 Healthchecks 监控采集和行情，结算另查 cron.job_run_details 和 investment.tick_status.finished_at。连续三分钟未更新需核查任务。
+- 用 `pnpm investment:status --production` 核对家庭、时区、冻结标志、任务、待投和最后报价。用 `pnpm market:report --days 1` 核对采集。两个 Healthchecks 监控采集和每日结算，排查时另查 cron.job_run_details 和 investment.tick_status.finished_at。连续三分钟未更新需核查任务。
 - 首次部署仅在目标数据库核对 spy_watch_url、采集及日历后写入 investment.watch_project(project)，登记 `select cron.schedule('homebank-spy-settle','* * * * *','select investment.watch_tick()')`。确认未启用时任务成功且无投资记录，获准后运行 `pnpm investment:enable --production`。当前交易日历覆盖至 2027 年末，提前更新采集端和数据库提前收市时间。
-- 用 `pnpm investment:pause --production` 暂停。恢复用 `pnpm investment:resume --production`，会补齐暂停期赠予。全额转回须在同一有效样本内复核确认。报价变化重新预览。恢复副本不得复制绑定或调度。
+- 用 `pnpm investment:pause --production` 暂停。恢复用 `pnpm investment:resume --production`，会补齐暂停期赠予。全额转回使用上次入账价，待投资金原额转回。恢复副本不得复制绑定或调度。
+
+- 先发布数据库再部署 spy-watch，最后推送 main。确认 investment.daily_health() 正常、最新 health 有 diagnostic、两路 alerts 为 sent。纽约 10:00 后检查当日最多一个价格、两名孩子已到期资金使用同一价格。异常先暂停，保留历史流水。旧分钟结算不识别已退回现金，禁止直接恢复旧函数。
+- 运行 `pnpm investment:manage --production`，选 3、家长、孩子和到账账户。根据可转回美元自行换算，填储蓄原币金额。核对预览后输入 y。预览会补赠，若金额与换算依据不符请取消后重算。周末同样可用。超时先查回执。选 2 仍为自主追加，储蓄立即扣款，下一家庭日 08:00 起等待定价。
 
 本文是 schema、开发库、production 和相关脚本的唯一操作说明。
 环境见 [开发与验证](development.md)。账本不变量与 RPC 列表见
@@ -237,7 +240,7 @@ pnpm investment:withdraw --dev --actor "$parent" --child "$child" --account "$sa
 pnpm investment:receipt --dev --actor "$parent" --request "$payout"
 ```
 
-输入 PREVIEW 后会结算家庭内已到期的款项，即使取消兑付也保留这些成交。核对本期份额、轮次、USD 总价和原币到账金额后输入 WITHDRAW。再次读取行情，变化时需重新预览。不能指定价格、份额或部分转回。超时先查 receipt，同一业务使用原请求 ID 和原参数重试。
+仅旧预言机演练中，输入 PREVIEW 后会结算家庭内已到期的款项，即使取消兑付也保留这些成交。核对本期份额、轮次、USD 总价和原币到账金额后输入 WITHDRAW。再次读取行情，变化时需重新预览。不能指定价格、份额或部分转回。超时先查 receipt，同一业务使用原请求 ID 和原参数重试。
 
 ### 上线限制
 
@@ -285,9 +288,9 @@ pnpm investment:preflight --production
 supabase db query --remote --read-only --file scripts/sql/spy-watch-status.sql
 ```
 
-每分钟调度一次，使用当分钟一次性随机票据。REST、双池和 USDG 每分钟采集，RHSPY 预言机在首轮、发生断档后及每刻钟采集。仅对传输失败等临时异常重试，429 等下一轮。每源预算 30 秒。分钟样本滚动保留 45 天，状态变化保留 365 天。每次调度按 UTC 分钟清理，跨圣诞节和元旦的样本可在 1 月统一分析。REST 生成时间不代表成交时间，双池回看最多 3600 个区块。备用双池中间价仅供诊断，不向家庭账户写入。
+每分钟调度一次，使用当分钟一次性随机票据。REST、双池和 USDG 每分钟采集，不再轮询 RHSPY 预言机。仅对传输失败等临时异常重试，429 等下一轮。每源预算 30 秒。分钟样本滚动保留 45 天，状态变化保留 365 天。每次调度按 UTC 分钟清理，跨圣诞节和元旦的样本可在 1 月统一分析。REST 生成时间不代表成交时间，双池回看最多 3600 个区块。备用双池中间价仅供诊断，不向家庭账户写入。
 
-监控日历采用 [NYSE 常规时段](https://www.nyse.com/trade/hours-calendars)，覆盖 2026 年 12 月至 2027 年底，届时须更新。临时休市需人工核实。休市仍采集，双源均失败仍计故障。正常交易时段检查 REST 生成时间 60 秒、池最近交易 300 秒、双池偏差 0.3%、与 REST 偏差 0.5%。两源失效或偏差连续 3 轮、REST 5 轮、DEX 10 轮触发异常，身份异常等立即触发。连续 3 轮正常或正常休市解除。阈值只用于观察。
+监控日历采用 [NYSE 常规时段](https://www.nyse.com/trade/hours-calendars)，覆盖 2026 年 12 月至 2027 年底，届时须更新。临时休市需人工核实。休市仍采集，行情诊断不触发通知。正常交易时段检查 REST 生成时间 60 秒、池最近交易 300 秒、双池偏差 0.3%、与 REST 偏差 0.5%。两源失效或偏差连续 3 轮、REST 5 轮、DEX 10 轮触发异常，身份异常等立即触发。连续 3 轮正常或正常休市解除。阈值只用于观察。
 
 ### 外部通知
 
@@ -301,7 +304,7 @@ supabase db query --remote --read-only --file scripts/sql/spy-watch-status.sql
 supabase secrets set --env-file .local-spy/alerts.env
 ```
 
-提交样本后发 worker 心跳，市场异常期间用 market 的 /fail，由外部服务按状态变化通知。请求不带家庭数据。disabled 为未配置，sent 只证明 HTTP 成功。核对两项最近心跳，再用独立测试检查模拟漏报、失败和恢复并确认邮件实际送达。演练后暂停测试检查，避免反复超时。
+提交样本后发 worker 心跳，结算超过三分钟未运行、应赠未赠、收市缺价或日历过期时用 market 的 /fail，由外部服务按状态变化通知。请求不带家庭数据。disabled 为未配置，sent 只证明 HTTP 成功。核对两项最近心跳，再用独立测试检查模拟漏报、失败和恢复并确认邮件实际送达。演练后暂停测试检查，避免反复超时。
 
 暂停使用 `select cron.unschedule('homebank-spy-watch')`，已接入监控时同步暂停检查。恢复前确认 Vault 的 spy_watch_url 为当前生产项目 HTTPS 源地址。仅在目标生产项目启用调度，禁止在开发副本配置生产地址。
 

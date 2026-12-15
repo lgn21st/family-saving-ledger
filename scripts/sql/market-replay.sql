@@ -18,8 +18,8 @@ select (select min(slot) from spy_watch.samples) as first_slot,
       and bid>0 and ask>=bid and ask<'Infinity'::numeric and ask<=bid*1.002
       then round((bid+ask)/2,8) end,
     extract(epoch from published),
-    case when health @> '{"reason":"ok","down":false}' and d @> '{"valid":true}'
+    case when coalesce(health->>'diagnostic',health->>'reason')='ok' and health @> '{"down":false}' and d @> '{"valid":true}'
       and jsonb_array_length(d->'pools')=2 and (d->>'height')::bigint>0 then 'pass'
-      else health->>'reason' end
+      else coalesce(health->>'diagnostic',health->>'reason') end
   ) order by slot) from prices), '[]') as minutes
 from bounds

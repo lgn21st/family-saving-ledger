@@ -7,6 +7,10 @@ import { parseArgs } from 'node:util'
 
 const reasons = {
   ok: '正常',
+  gift: '赠予未到账',
+  tick: '结算停跑',
+  calendar: '日历过期',
+  missing: '收市未定价',
   closed: '休市',
   dex: '链上核对不足',
   rest: 'REST 异常',
@@ -54,7 +58,7 @@ export function report(r) {
       : []),
     `- 最新心跳 · 服务 ${l.alerts.worker}，行情 ${l.alerts.market}。双心跳未启用 ${r.disabled} 分钟，发送未确认 ${r.unsent} 分钟。`,
     '',
-    '近期成交按采样完成前 5 分钟估算。告警含恢复观察期，sent 仅代表心跳请求成功。',
+    '近期成交按采样完成前 5 分钟估算。双池异常仅作诊断，sent 仅代表心跳请求成功。',
   ].join('\n')
 }
 

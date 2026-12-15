@@ -2,7 +2,7 @@ import { it, expect, vi, afterEach } from 'vitest'
 import {
   retry,
   ping,
-  transition,
+  dailyHealth,
   session,
   problem,
   restQuote,
@@ -55,22 +55,15 @@ it('rejects stale REST, stale swaps and price divergence', () => {
   expect(problem({ rest, dex }, now)).toBe('divergence')
 })
 
-it('retries boundedly and requires three good cycles after failure', async () => {
+it('keeps diagnostics separate from daily settlement alarms', async () => {
   const fn = vi.fn().mockRejectedValueOnce(Error()).mockResolvedValue(4)
   expect(await retry(fn, vi.fn())).toBe(4)
-  let state
-  for (const [index, down] of [
-    false,
-    false,
-    true,
-    true,
-    true,
-    false,
-  ].entries()) {
-    state = transition(state, index < 3 ? 'offline' : 'ok')
-    expect(state.down).toBe(down)
+  const data = { rest: { error: 'halt' }, dex: { error: 'chain' } }
+  for (const reason of ['ok', 'closed', 'tick', 'gift', 'missing', 'calendar']) {
+    const health = dailyHealth(data, Date.now(), reason)
+    expect(health.diagnostic).toBe('critical')
+    expect(health.down).toBe(!['ok','closed'].includes(reason))
   }
-  expect(transition(null, 'critical').down).toBe(true)
 })
 
 it('reports down and recovery without redirecting or leaking missing credentials', async () => {
