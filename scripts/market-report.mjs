@@ -1,3 +1,4 @@
+import { replay } from './market-replay.mjs'
 import { URL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -57,11 +58,14 @@ export function report(r) {
   ].join('\n')
 }
 
-export function query(days) {
+export function query(days, compare = false) {
   if (!/^(?:[1-9]|[1-3][0-9]|4[0-5])$/.test(days))
     throw Error('--days 需为 1 至 45 的整数')
   return readFileSync(
-    new URL('./sql/market-report.sql', import.meta.url),
+    new URL(
+      compare ? './sql/market-replay.sql' : './sql/market-report.sql',
+      import.meta.url,
+    ),
     'utf8',
   ).replace(':days', days)
 }
@@ -69,18 +73,31 @@ export function query(days) {
 if (import.meta.main) {
   try {
     const { values } = parseArgs({
-      options: { days: { type: 'string', default: '7' } },
+      options: {
+        replay: { type: 'boolean' },
+        days: { type: 'string', default: '7' },
+      },
     })
-    const sql = query(values.days)
+    const sql = query(values.days, values.replay)
     const target = readFileSync('supabase/.temp/project-ref', 'utf8').trim()
     if (!/^[a-z0-9]{20}$/.test(target)) throw Error('请检查项目关联')
     const raw = execFileSync(
       'supabase',
       ['db', 'query', '--remote=' + target, '--read-only', '-o', 'json', sql],
-      { encoding: 'utf8', timeout: 30000 },
+      {
+        encoding: 'utf8',
+        timeout: 30000,
+        maxBuffer: 8 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
     )
     const result = JSON.parse(raw)
-    process.stdout.write(report((result.rows ?? result)[0]) + '\n')
+    process.stdout.write(
+      (values.replay ? replay : report)(
+        (result.rows ?? result)[0],
+        Number(values.days),
+      ) + '\n',
+    )
   } catch (e) {
     process.stderr.write(
       (e.status !== undefined
