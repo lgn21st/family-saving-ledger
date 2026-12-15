@@ -9,7 +9,7 @@ import type { AppUser, Investment, SupabaseRpcClient } from "../types";
 
 const page: Investment = {
   childId: "a", period: 1, timezone: "Asia/Singapore", paused: false,
-  pending: 5, invested: 15, personal: 0, family: 15, monthInvested: 15,
+  trend: [], today: "2026-12-14", pending: 5, invested: 15, personal: 0, family: 15, monthInvested: 15,
   shares: "0.020000000000000001", value: 12, profit: -3, price: "600.00000000",
   published: "2026-12-14T00:15:00Z", previousPrice: true,
   rows: [{ day: "2026-12-13", amount: 5, shares: "0.006666666666666667",
@@ -32,18 +32,18 @@ function setup() {
 
 it("loads full history on demand and retries without losing the summary", async () => {
   const { rpc, mount } = setup();
-  rpc.mockResolvedValueOnce({ data: page, error: null })
+  rpc.mockResolvedValueOnce({ data: { ...page, trend: undefined }, error: null })
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ data: { ...page, more: false, rows: [...page.rows, { ...page.rows[0], day: "2026-12-12" }] }, error: null });
   mount();
   const user = userEvent.setup();
   expect(await screen.findByText("亏了")).toBeVisible();
   expect(screen.getByText(/上次估值/)).toHaveTextContent("$12.00");
-  await user.click(screen.getByText(/投资明细/));
   expect(screen.getByText(/持有/)).toHaveTextContent(page.shares);
-  expect(screen.getByText(/08:10 买入/)).toHaveTextContent(/750\.00$/);
   await user.click(screen.getByText("查看投资"));
   await user.click(await screen.findByText("重试投资记录"));
+  await user.click(await screen.findByText(/家人赠予/));
+  expect((await screen.findAllByText(/08:10 买入/))[0]).toHaveTextContent(/750\.00$/);
   expect(await screen.findByText("2026-12-12")).toBeVisible();
   expect(screen.getByText("2026-12-13")).toBeVisible();
   expect(rpc).toHaveBeenLastCalledWith("read_investment_history", {
@@ -95,9 +95,6 @@ it("separates pending savings from gifts and keeps the closed period receipt", a
   expect(await screen.findByText("其中 $35.00 等待买入")).toBeVisible();
   expect(screen.getByText("家人送给我").parentElement).toHaveTextContent("$20.00");
   expect(screen.getByText("我自己投入").parentElement).toHaveTextContent("$30.00");
-  const user = userEvent.setup();
-  await user.click(screen.getByText(/投资明细/));
-  await user.click(screen.getByText(/追加与转回记录/));
   expect(screen.getByText(/第 1 期 · 全部转回/)).toHaveTextContent("$795.00");
   expect(screen.getByText(/储蓄到账 5500.00 CNY/)).toBeVisible();
   expect(screen.getByText("本期赚了 $745.00")).toBeVisible();
@@ -109,9 +106,8 @@ it("keeps the new period empty after redemption without showing gift ordering hi
     shares: "0", pending: 0, profit: null, monthInvested: 0, rows: [], more: false }, error: null });
   mount();
   expect(await screen.findByText(/已全部转回/)).toBeVisible();
-  await userEvent.click(screen.getByText(/投资明细/));
-  expect(screen.getByText(/本期累计/)).toHaveTextContent("本期累计 $0.00");
-  expect(screen.queryByText(/按赠予日排列/)).toBeNull();
+  expect(screen.getByText(/本期已投/)).toHaveTextContent("本期已投 $0.00");
+  expect(screen.getByText("这段时间还没有投资记录。")).toBeVisible();
 });
 
 it("keeps both totals after settlement and hides the pending reminder", async () => {
@@ -123,4 +119,27 @@ it("keeps both totals after settlement and hides the pending reminder", async ()
   expect(screen.getByText("我自己投入").parentElement).toHaveTextContent("$30.00");
   expect(screen.queryByText(/其中.*等待买入/)).toBeNull();
   expect(screen.getByText("亏了").parentElement).toHaveTextContent("$3.00");
+});
+
+it("groups complete months and keeps previous periods separate on the chart", async () => {
+  const { rpc, mount } = setup();
+  const rows = ["2026-12-14","2026-12-13","2026-11-04","2026-09-01","2025-10-01"]
+    .map((day, i) => ({ ...page.rows[0], day, published: i ? page.published : null, period: i < 2 ? 2 : 1 }));
+  const trend = rows.map(({day, period}, i) => ({ day, period, principal: 5, total: 10 - i })).reverse();
+  rpc.mockResolvedValueOnce({data: { ...page, rows, trend, period: 2 }, error: null});
+  mount();
+  const user = userEvent.setup();
+  const chart = await screen.findByRole("img");
+  expect(chart).toHaveAccessibleName(/从 9 到 10/);
+  await user.click(screen.getByRole("button", {name: "全部"}));
+  expect(chart).toHaveAccessibleName(/从 6 到 10/);
+  expect(chart.querySelector("g path")?.getAttribute("d")?.match(/M/g)).toHaveLength(2);
+  await user.click(screen.getByRole("button", {name: "近1年"}));
+  expect(chart).toHaveAccessibleName(/从 7 到 10/);
+  await user.click(screen.getByRole("button", {name: "近30天"}));
+  expect(chart).toHaveAccessibleName(/从 9 到 10/);
+  expect(screen.getByText("家人赠予 · 2 天").closest("summary")).toHaveTextContent("已买入 $5.00 · 等待买入 $5.00");
+  expect(screen.queryByText("2025 年 10 月")).toBeNull();
+  await user.click(screen.getByRole("button", {name: "全部记录"}));
+  expect(screen.getByText("2025 年 10 月")).toBeVisible();
 });

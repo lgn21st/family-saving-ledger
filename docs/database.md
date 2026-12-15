@@ -1,5 +1,9 @@
 # 数据库与运维
 
+## 账户视图发布顺序
+
+先应用 `20261215120000_investment_history.sql` 并验证 `read_investment_history`，再发布前端。旧版首页仍可使用原摘要接口。新增索引和只读查询不改变持仓、定投、调度或清仓。
+
 ## 生产结算（5D）
 
 生产使用 spy-watch 和独立的 homebank-spy-settle。下文 4B 至 4D 的 Chainlink 凭据、spy-tick 调度和本机历史预检只适用于旧方案演练。不要在生产启用第二个定价任务。
