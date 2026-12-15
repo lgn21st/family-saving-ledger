@@ -1,48 +1,43 @@
 import { onScopeDispose, reactive, watch, type Ref } from "vue";
 import type { AppUser, Investment, SupabaseRpcClient } from "../types";
 
-export function useInvestment(client: SupabaseRpcClient, user: Ref<AppUser | null>, child: Readonly<Ref<AppUser | null>>) {
+export type InvestmentState = ReturnType<typeof useInvestment>["state"];
+
+export function useInvestment(client: SupabaseRpcClient, user: Ref<AppUser | null>,
+  child: Readonly<Ref<AppUser | null>>, savingsId?: Readonly<Ref<string | null>>) {
   const state = reactive({
     data: null as Investment | null,
+    selected: false,
     error: false,
     loading: false,
-    retry: () => load(failedPage),
-    more: () => load(true),
+    retry: () => load(),
+    select: () => {
+      state.selected = true;
+      if (!state.data?.trend && !state.loading) void load();
+    },
   });
   let request = 0;
-  let failedPage = false;
-  async function load(append = false) {
+  async function load() {
     const actor = user.value;
     const childId = child.value?.id;
-    const previous = state.data;
-    if (!actor || !childId || (append && (state.loading || !previous?.more))) return;
+    if (!actor || !childId) return;
     const token = ++request;
+    const full = state.selected || savingsId?.value === null;
     state.loading = true;
     state.error = false;
     try {
-      const { data, error } = await client.rpc("read_investment", {
-        p_actor_id: actor.id,
-        p_child_id: childId,
-        p_before: append ? previous?.rows.at(-1)?.day : null,
+      const { data, error } = await client.rpc(full ? "read_investment_history" : "read_investment", {
+        p_actor_id: actor.id, p_child_id: childId,
       });
       if (request !== token) return;
       const page = data as Investment | null;
       if (error || (page && page.childId !== childId)) throw new Error("Investment read failed");
-      if (append && previous && page) {
-        // A fill between pages can invalidate earlier pending rows.
-        if (previous.period !== page.period || previous.shares !== page.shares ||
-            previous.pending !== page.pending) {
-          void load();
-          return;
-        }
-        page.rows = previous.rows.concat(page.rows);
-      }
       state.data = page;
+      if (!page) state.selected = false;
+      else if (savingsId?.value === null) state.selected = true;
+      if (page && state.selected && !full) void load();
     } catch {
-      if (request === token) {
-        failedPage = append;
-        state.error = true;
-      }
+      if (request === token) state.error = true;
     } finally {
       if (request === token) state.loading = false;
     }
@@ -50,9 +45,13 @@ export function useInvestment(client: SupabaseRpcClient, user: Ref<AppUser | nul
   watch([user, () => child.value?.id], () => {
     request++;
     state.data = null;
-    state.error = state.loading = false;
+    state.selected = state.error = state.loading = false;
     void load();
   }, { immediate: true, flush: "sync" });
+  if (savingsId) watch(savingsId, id => {
+    if (!id && state.data) state.select();
+    else if (id) state.selected = false;
+  });
   onScopeDispose(() => { request++; });
   return { state, refresh: load };
 }

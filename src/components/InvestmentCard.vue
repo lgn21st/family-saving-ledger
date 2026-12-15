@@ -65,9 +65,6 @@ d="M12 21v-7C5 14 3 9 3 5c6 0 9 3 9 9 0-7 3-11 10-11 0 7-4 11-10 11M6 21h12"
             <p v-else class="text-xs">等待买入</p>
           </li>
         </ol>
-        <button
-v-if="data.more && !state.error" type="button" class="button-secondary min-h-11 w-full"
-          :disabled="state.loading" @click="state.more()">查看更多赠予</button>
       </details>
     </template>
     <div v-if="state.error" role="alert" class="mt-2 text-sm">

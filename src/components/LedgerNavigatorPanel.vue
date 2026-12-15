@@ -39,14 +39,15 @@
         {{ selectedChildName ? `${selectedChildName}的账户` : "选择账户" }}
       </h3>
       <AccountPicker
-        v-if="accounts.length"
+        v-if="accounts.length || investment?.data || investment?.error"
+        :investment="investment"
         :accounts="accounts"
         :selected-account-id="selectedAccountId"
         :balances="balances"
         :format-amount="formatAmount"
         :on-select-account="onSelectAccount"
       />
-      <div v-else class="mt-2 rounded-xl bg-slate-50 px-4 py-3">
+      <div v-if="!accounts.length && !investment?.data" class="mt-2 rounded-xl bg-slate-50 px-4 py-3">
         <p class="text-sm font-medium text-slate-600">
           {{ selectedChildName ? "这个孩子还没有储蓄账户" : "请先选择孩子" }}
         </p>
@@ -70,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import type { InvestmentState } from "../composables/useInvestment";
 import { computed } from "vue";
 import AccountPicker from "./AccountPicker.vue";
 import Avatar from "./Avatar.vue";
@@ -77,6 +79,7 @@ import type { Account, AppUser } from "../types";
 import type { AvatarOption } from "../config";
 
 const props = defineProps<{
+  investment?: InvestmentState;
   childUsers: AppUser[];
   selectedChildId: string | null;
   selectedChildName: string | null;

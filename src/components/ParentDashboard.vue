@@ -17,18 +17,20 @@
           :selected-child-name="selectedChildName"
           :avatar-options="avatarOptions"
           :accounts="selectedChildAccounts"
-          :selected-account-id="selectedAccountId"
+          :investment="investment"
+          :selected-account-id="investment?.selected ? null : selectedAccountId"
           :balances="balances"
           :format-amount="formatAmount"
           :on-select-child="onSelectChild"
           :on-select-account="onSelectAccount"
           :on-open-settings="onOpenSettings"
         />
-        <slot name="investment" />
+
       </div>
 
+      <InvestmentCard v-if="investment?.selected" :key="investment.data?.childId" :state="investment" />
       <AccountDetailPanel
-        v-if="selectedAccount"
+        v-else-if="selectedAccount"
         :time-zone="timeZone"
         :balances="balances"
         :selected-account="selectedAccount"
@@ -53,7 +55,7 @@
     <slot v-if="showQuickTransaction" name="entry" :on-close="closeQuickTransaction" />
   </main>
   <footer
-    v-if="selectedAccount || hasPendingWrite"
+    v-if="!investment?.selected && (selectedAccount || hasPendingWrite)"
     v-show="!hidden"
     class="entry-actionbar shrink-0 border-t border-slate-200 bg-white pt-3"
     :inert="showQuickTransaction || undefined"
@@ -80,6 +82,8 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
 
+import type { InvestmentState } from "../composables/useInvestment";
+import InvestmentCard from "./InvestmentCard.vue";
 import AccountDetailPanel from "./AccountDetailPanel.vue";
 import LedgerNavigatorPanel from "./LedgerNavigatorPanel.vue";
 import type {
@@ -102,6 +106,7 @@ const closeQuickTransaction = async () => {
 };
 
 defineProps<{
+  investment?: InvestmentState;
   hidden?: boolean;
   hasPendingWrite?: boolean;
   timeZone?: string;

@@ -92,6 +92,7 @@ export type LedgerChange =
   | { kind: "transactions" };
 
 export type InvestmentDay = {
+  period?: number;
   day: string;
   amount: number;
   shares: string | null;
@@ -99,7 +100,11 @@ export type InvestmentDay = {
   price: string | null;
 };
 
+export type InvestmentPoint = { day: string; period: number; principal: number; total: number };
+
 export type Investment = {
+  today?: string;
+  trend?: InvestmentPoint[];
   childId: string;
   period: number;
   timezone: string;

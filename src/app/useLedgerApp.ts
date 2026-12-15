@@ -44,7 +44,7 @@ export const useLedgerApp = () => {
     accounts: data.accounts,
     childUsers: data.childUsers,
   });
-  const investment = useInvestment(client, user, selection.selectedChild);
+  const investment = useInvestment(client, user, selection.selectedChild, selection.selectedAccountId);
   const currency = useCurrency(data.accounts);
   const onChanged = async (change: LedgerChange) => {
     const actor = user.value;
@@ -233,6 +233,10 @@ export const useLedgerApp = () => {
     isSupabaseConfigured,
     ...feedback,
     ...selection,
+    selectAccount(id: string) {
+      investment.state.selected = false;
+      selection.selectAccount(id);
+    },
     ...currency,
     ...history,
     ledgerTimeZone: data.ledgerTimeZone,

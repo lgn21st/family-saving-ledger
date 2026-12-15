@@ -1,5 +1,5 @@
 <template>
-  <section class="surface-card px-4 pt-3 pb-1" aria-labelledby="trend-title">
+  <section :data-currency="currency" class="surface-card px-4 pt-3 pb-1" aria-labelledby="trend-title">
     <div class="flex flex-wrap items-center justify-between gap-1">
       <h3 id="trend-title" class="text-sm font-semibold">近 30 天趋势</h3>
       <span v-if="hasTrend" class="text-sm font-medium" :class="changeTone"
@@ -18,11 +18,11 @@
         >
           <defs>
             <linearGradient id="account-trend-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stop-color="var(--color-brand-500)" stop-opacity="0.28" />
-              <stop offset="100%" stop-color="var(--color-brand-500)" stop-opacity="0.02" />
+              <stop offset="0%" stop-color="var(--account-line)" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="var(--account-line)" stop-opacity="0.02" />
             </linearGradient>
             <filter id="account-trend-dot-shadow" x="-100%" y="-100%" width="300%" height="300%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="var(--color-brand-800)" flood-opacity="0.24" />
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="var(--account-ink)" flood-opacity="0.24" />
             </filter>
           </defs>
 
@@ -42,7 +42,7 @@
             <path
               :d="linePath"
               fill="none"
-              stroke="var(--color-brand-500)"
+              stroke="var(--account-line)"
               stroke-width="2.5"
               stroke-linecap="round"
               stroke-linejoin="round"
@@ -53,14 +53,14 @@
               :cy="firstPlotPoint.y"
               r="5"
               fill="#ffffff"
-              stroke="var(--color-brand-500)"
+              stroke="var(--account-line)"
               stroke-width="3"
             />
             <circle
               :cx="lastPlotPoint.x"
               :cy="lastPlotPoint.y"
               r="7"
-              fill="var(--color-brand-500)"
+              fill="var(--account-line)"
               stroke="#ffffff"
               stroke-width="2.5"
               filter="url(#account-trend-dot-shadow)"
@@ -72,7 +72,7 @@
           <summary class="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
             <span>{{ formatDate(firstPoint.date) }} · {{ formatBalance(firstPoint.balance) }}</span>
             <span>{{ formatDate(lastPoint.date) }} · {{ formatBalance(lastPoint.balance) }}</span>
-            <span class="font-semibold text-brand-700">每日明细</span>
+            <span class="font-semibold text-[var(--account-ink)]">每日明细</span>
           </summary>
           <div class="flex justify-between border-t border-slate-100 py-2">
             <span

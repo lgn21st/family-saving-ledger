@@ -50,6 +50,7 @@
       :selected-child-name="selectedChild?.name ?? null"
       :on-select-child="selectChild"
       :selected-child-accounts="selectedChildAccounts"
+      :investment="investment"
       :selected-account-id="selectedAccountId"
       :balances="balances"
       :on-select-account="selectAccount"
@@ -72,9 +73,6 @@
       :on-update-note="handleUpdateTransactionNote"
       :on-void-transaction="handleVoidTransaction"
     >
-      <template #investment>
-        <InvestmentCard :key="selectedChildId ?? ''" :state="investment" />
-      </template>
       <template #entry="{ onClose }">
         <LedgerEntry :services="entry" :on-close="onClose" />
       </template>
@@ -83,6 +81,7 @@
     <ChildDashboard
       v-else
       :grouped-accounts="groupedAccounts"
+      :investment="investment"
       :selected-account-id="selectedAccountId"
       :selected-account="selectedAccount"
       :balances="balances"
@@ -101,17 +100,12 @@
       :format-timestamp="formatTimestamp"
       :on-load-more="handleLoadMoreForSelected"
       :on-load-all="handleLoadAllForSelected"
-    >
-      <template #investment>
-        <InvestmentCard :key="selectedChildId ?? ''" :state="investment" />
-      </template>
-    </ChildDashboard>
+    />
   </AppShell>
 </template>
 
 <script setup lang="ts">
 import { useLedgerApp } from "./app/useLedgerApp";
-import InvestmentCard from "./components/InvestmentCard.vue";
 import AppShell from "./components/AppShell.vue";
 import ChildDashboard from "./components/ChildDashboard.vue";
 import LoginPage from "./components/LoginPage.vue";

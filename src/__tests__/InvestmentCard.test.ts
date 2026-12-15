@@ -24,17 +24,17 @@ function setup() {
   const mount = () => render(defineComponent({
     setup() {
       const { state } = useInvestment({ rpc }, actor, child);
-      return () => h(InvestmentCard, { state });
+      return () => h("div", [h("button", { onClick: state.select }, "查看投资"), h(InvestmentCard, { state })]);
     },
   }));
   return { actor, child, rpc, mount };
 }
 
-it("keeps the published price, precision and cursor on a page retry", async () => {
+it("loads full history on demand and retries without losing the summary", async () => {
   const { rpc, mount } = setup();
   rpc.mockResolvedValueOnce({ data: page, error: null })
     .mockRejectedValueOnce(new Error("offline"))
-    .mockResolvedValueOnce({ data: { ...page, more: false, rows: [{ ...page.rows[0], day: "2026-12-12" }] }, error: null });
+    .mockResolvedValueOnce({ data: { ...page, more: false, rows: [...page.rows, { ...page.rows[0], day: "2026-12-12" }] }, error: null });
   mount();
   const user = userEvent.setup();
   expect(await screen.findByText("亏了")).toBeVisible();
@@ -42,12 +42,12 @@ it("keeps the published price, precision and cursor on a page retry", async () =
   await user.click(screen.getByText(/投资明细/));
   expect(screen.getByText(/持有/)).toHaveTextContent(page.shares);
   expect(screen.getByText(/08:10 买入/)).toHaveTextContent(/750\.00$/);
-  await user.click(screen.getByText("查看更多赠予"));
+  await user.click(screen.getByText("查看投资"));
   await user.click(await screen.findByText("重试投资记录"));
   expect(await screen.findByText("2026-12-12")).toBeVisible();
   expect(screen.getByText("2026-12-13")).toBeVisible();
-  expect(rpc).toHaveBeenLastCalledWith("read_investment", {
-    p_actor_id: "parent", p_child_id: "a", p_before: "2026-12-13",
+  expect(rpc).toHaveBeenLastCalledWith("read_investment_history", {
+    p_actor_id: "parent", p_child_id: "a",
   });
 });
 

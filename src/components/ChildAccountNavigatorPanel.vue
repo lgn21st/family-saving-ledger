@@ -1,7 +1,7 @@
 <template>
   <section class="min-w-0 space-y-2" aria-labelledby="child-account-navigator-title">
-    <template v-if="accounts.length">
-      <div class="rounded-2xl bg-berry px-4 py-3 text-brand-900">
+    <template v-if="accounts.length || investment?.data || investment?.error">
+      <div v-if="accounts.length && !investment?.selected" class="rounded-2xl bg-berry px-4 py-3 text-brand-900">
         <h2 id="child-account-navigator-title" class="text-sm font-semibold">我的储蓄</h2>
         <div class="flex flex-wrap gap-x-4">
           <p
@@ -13,8 +13,9 @@
           </p>
         </div>
       </div>
-      <h3 class="text-sm font-semibold text-slate-600">全部账户</h3>
+      <h3 :id="!accounts.length || investment?.selected ? 'child-account-navigator-title' : undefined" class="text-sm font-semibold text-slate-600">全部账户</h3>
       <AccountPicker
+        :investment="investment"
         :accounts="accounts"
         :selected-account-id="selectedAccountId"
         :balances="balances"
@@ -70,11 +71,13 @@
 </template>
 
 <script setup lang="ts">
+import type { InvestmentState } from "../composables/useInvestment";
 import AccountPicker from "./AccountPicker.vue";
 import { computed } from "vue";
 import type { Account, MonthChanges } from "../types";
 
 const props = defineProps<{
+  investment?: InvestmentState;
   groupedAccounts: Record<string, Account[]>;
   selectedAccountId: string | null;
   balances: Record<string, number>;

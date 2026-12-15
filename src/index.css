@@ -99,6 +99,18 @@
     @apply rounded-2xl border border-slate-200 bg-white;
   }
 
+  [data-currency] {
+    --account-bg: #d5f5e9;
+    --account-ink: #226954;
+    --account-line: #37997e;
+  }
+
+  [data-currency="CNY"] {
+    --account-bg: #ffe0e9;
+    --account-ink: #923c59;
+    --account-line: #cc648a;
+  }
+
   .dashboard {
     @apply grid items-start gap-4 lg:grid-cols-[minmax(310px,0.85fr)_minmax(0,1.6fr)] lg:gap-7;
   }

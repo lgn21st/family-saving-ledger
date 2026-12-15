@@ -97,7 +97,7 @@ export function createSupabaseMock() {
       data: unknown;
       error: { message: string; code?: string } | null;
     }> => {
-      if (fnName === "read_investment") return { data: null, error: null };
+      if (fnName === "read_investment" || fnName === "read_investment_history") return { data: null, error: null };
       if (fnName === "update_transaction_note") {
         const row = dataStore.transactions.find(row => row.id === payload.p_transaction_id)!;
         if ((row.note_revision ?? 0) !== payload.p_expected_revision)

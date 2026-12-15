@@ -4,18 +4,20 @@
       <div class="min-w-0 space-y-3">
         <ChildAccountNavigatorPanel
           :grouped-accounts="groupedAccounts"
-          :selected-account-id="selectedAccountId"
+          :investment="investment"
+          :selected-account-id="investment?.selected ? null : selectedAccountId"
           :balances="balances"
           :month-changes="monthChanges"
           :loading="transactionLoading"
           :format-amount="formatAmount"
           :on-select-account="onSelectAccount"
         />
-        <slot name="investment" />
+
       </div>
 
+      <InvestmentCard v-if="investment?.selected" :key="investment.data?.childId" :state="investment" />
       <AccountDetailPanel
-        v-if="selectedAccount"
+        v-else-if="selectedAccount"
         :time-zone="timeZone"
         :selected-account="selectedAccount"
         :chart-points="chartPoints"
@@ -35,12 +37,15 @@
 </template>
 
 <script setup lang="ts">
+import type { InvestmentState } from "../composables/useInvestment";
+import InvestmentCard from "./InvestmentCard.vue";
 import AccountDetailPanel from "./AccountDetailPanel.vue";
 import ChildAccountNavigatorPanel from "./ChildAccountNavigatorPanel.vue";
 import type { Account, Transaction } from "../types";
 import type { ChartPoint } from "../composables/useChartData";
 
 defineProps<{
+  investment?: InvestmentState;
   timeZone?: string;
   groupedAccounts: Record<string, Account[]>;
   selectedAccountId: string | null;

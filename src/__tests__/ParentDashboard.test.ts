@@ -55,5 +55,19 @@ describe("ParentDashboard", () => {
     expect(screen.queryByRole("contentinfo")).toBeNull();
     await rerender({ hasPendingWrite: true });
     expect(screen.getByRole("button", { name: "记一笔" })).toBeVisible();
+    const select = vi.fn();
+    const investment = {
+      data: { childId: "a", timezone: "Asia/Singapore", period: 1, value: null, profit: null,
+        family: 0, personal: 0, pending: 5, invested: 0, monthInvested: 0, shares: "0",
+        rows: [], more: false, paused: false, price: null, published: null, previousPrice: false },
+      select, selected: false, error: false, loading: false, retry: vi.fn(),
+    };
+    await rerender({ investment });
+    await user.click(screen.getByRole("button", { name: /SPY.*5.00 USD/ }));
+    expect(select).toHaveBeenCalledOnce();
+    await rerender({ investment: { ...investment, selected: true } });
+    expect(screen.getByText("等待首次买入")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "记一笔" })).toBeNull();
+    expect(screen.queryByText("近 30 天趋势")).toBeNull();
   });
 });
