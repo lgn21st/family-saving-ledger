@@ -63,10 +63,10 @@ describe("ParentDashboard", () => {
       select, selected: false, error: false, loading: false, retry: vi.fn(),
     };
     await rerender({ investment });
-    await user.click(screen.getByRole("button", { name: /SPY.*5.00 USD/ }));
+    await user.click(screen.getByRole("button", { name: /标普500.*5.00 USD/ }));
     expect(select).toHaveBeenCalledOnce();
     await rerender({ investment: { ...investment, selected: true } });
-    expect(screen.getByText("等待首次买入")).toBeVisible();
+    expect(screen.getByText("其中 $5.00 等待买入")).toBeVisible();
     expect(screen.queryByRole("button", { name: "记一笔" })).toBeNull();
     expect(screen.queryByText("近 30 天趋势")).toBeNull();
   });

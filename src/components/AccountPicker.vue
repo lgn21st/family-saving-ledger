@@ -30,20 +30,21 @@
       @click="investment.select()">
       <span class="flex items-center gap-2">
         <span class="size-2 rounded-full" :class="investment.selected ? 'bg-brand-700' : 'bg-slate-300'" />
-        投资账户 · SPY
+        投资账户 · {{ investmentName }}
       </span>
       <strong class="numeric ml-auto break-all" :class="investment.selected ? 'text-xl' : 'text-base'">
-        {{ formatAmount((investment.data.value ?? 0) + investment.data.pending, "USD") }}
+        {{ investmentTotal(investment.data) }}
       </strong>
     </button>
     <div v-if="investment?.error && !investment.selected" role="alert" class="px-4 text-sm">
-      投资账户暂时无法更新
+      {{ investmentName }}账户暂时无法更新
       <button type="button" class="button-quiet min-h-11" @click="investment.retry()">重试投资记录</button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { investmentName, investmentTotal } from "../utils/investment";
 import type { InvestmentState } from "../composables/useInvestment";
 import type { Account } from "../types";
 

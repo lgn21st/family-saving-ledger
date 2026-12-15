@@ -1,7 +1,7 @@
 <template>
   <section
     v-if="data || state.error"
-    aria-label="SPY 投资账户"
+    :aria-label="investmentName + '投资账户'"
     class="min-w-0 space-y-3 text-brand-900 [overflow-wrap:anywhere]"
   >
     <div v-if="data" class="rounded-2xl bg-[#eee3ff] p-4">
@@ -16,20 +16,22 @@
               stroke-width="1.8"
             />
           </svg>
-          我的投资 · SPY
+          我的{{ investmentName }}
         </h2>
-        <span class="text-xs">美元 USD</span>
+        <span v-if="data.paused" class="text-xs">定投已暂停</span>
       </header>
 
-      <p v-if="data.paused" class="mt-2 text-sm">定投已暂停</p>
-      <p v-if="data.value !== null" class="mt-2 text-sm">
-        {{ data.previousPrice || data.paused || state.error ? "上次估值" : "持仓约值" }}
-        <strong class="numeric ml-1 text-xl">{{ money(data.value) }}</strong>
+      <p class="mt-3 text-sm">
+        {{ stale ? "上次估值" : "现在有多少钱" }}
+        <strong class="numeric mt-1 block text-3xl font-bold">{{ investmentTotal(data) }}</strong>
       </p>
-      <p v-else class="mt-2 font-semibold">
-        {{ data.pending ? "等待首次买入" : data.period > 1 ? "已全部转回，等待下次赠予" : "等待第一笔赠予" }}
+      <p v-if="stale && data.published" class="mt-1 text-xs">参考报价来自 {{ stamp(data.published) }}</p>
+      <p v-if="data.trend && data.rows.length" class="mt-2 text-sm">
+        从 {{ data.rows.at(-1)?.day }} 开始 · 已积累 {{ data.rows.length }} 天
       </p>
-      <p v-if="data.previousPrice && !data.paused" class="text-xs">等待下次报价</p>
+      <p v-if="!data.invested && !data.pending" class="mt-2 text-sm">
+        {{ data.period > 1 ? "已全部转回，新一期从零开始" : "等待第一笔赠予" }}
+      </p>
       <dl class="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/70 p-3 text-xs text-slate-600">
         <div>
           <dt>家人送给我</dt>
@@ -52,16 +54,11 @@
         </div>
         <div v-else>
           <dt>盈亏</dt>
-          <dd class="mt-1">待买入</dd>
+          <dd class="mt-1">{{ data.invested ? "待估值" : data.pending ? "待买入" : "—" }}</dd>
         </div>
       </dl>
       <p v-if="data.pending" class="mt-2 text-sm">其中 {{ money(data.pending) }} 等待买入</p>
-      <p class="mt-3 text-sm font-semibold">第 {{ data.period }} 期 · 持有 {{ units(data.shares) }} 份</p>
-      <p class="mt-1 text-xs">本月已投 {{ money(data.monthInvested) }} · 本期已投 {{ money(data.invested) }}</p>
-      <p v-if="data.published" class="mt-1 text-xs">每份 ${{ price(data.price) }} · {{ stamp(data.published) }}</p>
-      <p v-if="data.trend && data.rows.length" class="mt-3 border-t border-brand-200 pt-2 text-xs">
-        从 {{ data.rows.at(-1)?.day }} 开始 · 已积累 {{ data.rows.length }} 天
-      </p>
+      <p class="mt-3 border-t border-brand-200 pt-2 text-xs text-brand-800">家庭账本按参考价格计算，由家长兑付。</p>
     </div>
     <p v-if="state.loading" role="status" class="text-sm">正在更新投资记录…</p>
     <InvestmentTrend
@@ -83,6 +80,14 @@
           {{ all ? "收起" : "全部记录" }}
         </button>
       </header>
+      <details class="mb-2 rounded-xl bg-brand-50 px-3">
+        <summary class="min-h-11 cursor-pointer py-3 font-medium">第 {{ data.period }} 期 · 份额和参考价格</summary>
+        <div class="space-y-1 pb-3 text-xs">
+          <p>持有 {{ units(data.shares) }} 份</p>
+          <p v-if="data.published && data.price">每份 ${{ price(data.price) }} · {{ stamp(data.published) }}</p>
+          <p v-else>尚无参考报价</p>
+        </div>
+      </details>
       <p v-if="months.length > 3 && !all" class="mb-2 text-xs text-slate-500">最近三个有记录的月份</p>
       <p v-if="!months.length">还没有记录</p>
       <section
@@ -140,7 +145,7 @@
       <p class="text-xs text-slate-500">记录时间 · {{ data.timezone }}</p>
     </section>
     <div v-if="state.error" role="alert" class="mt-2 text-sm">
-      投资记录暂时无法更新
+      {{ investmentName }}记录暂时无法更新
       <button type="button" class="button-quiet min-h-11" :disabled="state.loading" @click="state.retry()">
         重试投资记录
       </button>
@@ -149,6 +154,7 @@
 </template>
 
 <script setup lang="ts">
+import { investmentName, investmentTotal } from "../utils/investment";
 import InvestmentTrend from "./InvestmentTrend.vue";
 import type { Investment, InvestmentDay } from "../types";
 import { computed, ref } from "vue";
@@ -156,6 +162,7 @@ import type { InvestmentState } from "../composables/useInvestment";
 
 const { state } = defineProps<{ state: InvestmentState }>();
 const data = computed(() => state.data);
+const stale = computed(() => data.value?.value != null && (data.value.previousPrice || data.value.paused || state.error));
 const personalPending = computed(() => data.value?.personalPending ?? 0);
 const price = (value: string | null) => value?.replace(/(\.\d{2}\d*?)0+$/, "$1");
 const money = (value: number) =>

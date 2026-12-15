@@ -38,11 +38,13 @@ it("loads full history on demand and retries without losing the summary", async 
   mount();
   const user = userEvent.setup();
   expect(await screen.findByText("亏了")).toBeVisible();
-  expect(screen.getByText(/上次估值/)).toHaveTextContent("$12.00");
-  expect(screen.getByText(/持有/)).toHaveTextContent(page.shares);
+  expect(screen.getByText(/上次估值/)).toHaveTextContent("17.00 USD");
+
   await user.click(screen.getByText("查看投资"));
   await user.click(await screen.findByText("重试投资记录"));
-  await user.click(await screen.findByText(/家人赠予/));
+  await user.click(await screen.findByText(/份额和参考价格/));
+  expect(screen.getByText(/持有/)).toHaveTextContent(page.shares);
+  await user.click(screen.getByText(/家人赠予/));
   expect((await screen.findAllByText(/08:10 买入/))[0]).toHaveTextContent(/750\.00$/);
   expect(await screen.findByText("2026-12-12")).toBeVisible();
   expect(screen.getByText("2026-12-13")).toBeVisible();
@@ -63,7 +65,7 @@ it("ignores a late response after a switch and hides a disabled plan", async () 
   finish();
   await flushPromises();
   expect(rpc).toHaveBeenCalledTimes(2);
-  expect(screen.queryByLabelText("SPY 投资账户")).toBeNull();
+  expect(screen.queryByLabelText("标普500投资账户")).toBeNull();
 });
 
 it("recovers independently and distinguishes pending gifts from losses", async () => {
@@ -74,14 +76,14 @@ it("recovers independently and distinguishes pending gifts from losses", async (
   });
   mount();
   await userEvent.setup().click(await screen.findByText("重试投资记录"));
-  expect(await screen.findByText("等待首次买入")).toBeVisible();
+  expect(await screen.findByText("5.00 USD")).toBeVisible();
   expect(screen.getByText("家人送给我").parentElement).toHaveTextContent("$5.00");
   expect(screen.getByText("我自己投入").parentElement).toHaveTextContent("$0.00");
   expect(screen.getByText("其中 $5.00 等待买入")).toBeVisible();
   expect(screen.queryByText("亏了")).toBeNull();
   actor.value = null;
   await flushPromises();
-  expect(screen.queryByLabelText("SPY 投资账户")).toBeNull();
+  expect(screen.queryByLabelText("标普500投资账户")).toBeNull();
 });
 
 it("separates pending savings from gifts and keeps the closed period receipt", async () => {
@@ -106,7 +108,7 @@ it("keeps the new period empty after redemption without showing gift ordering hi
     shares: "0", pending: 0, profit: null, monthInvested: 0, rows: [], more: false }, error: null });
   mount();
   expect(await screen.findByText(/已全部转回/)).toBeVisible();
-  expect(screen.getByText(/本期已投/)).toHaveTextContent("本期已投 $0.00");
+  expect(screen.getByText("0.00 USD")).toBeVisible();
   expect(screen.getByText("这段时间还没有投资记录。")).toBeVisible();
 });
 
@@ -162,7 +164,17 @@ it("keeps the summary and offers retry when an investment-only child cannot load
   mount();
   await flushPromises();
   expect(rpc.mock.calls.map(([name]) => name)).toEqual(["read_investment", "read_investment_history"]);
-  expect(screen.getByText(/上次估值/)).toHaveTextContent("$12.00");
+  expect(screen.getByText(/上次估值/)).toHaveTextContent("17.00 USD");
   await userEvent.click(screen.getByText("重试投资记录"));
-  expect(await screen.findByText("投资成长")).toBeVisible();
+  expect(await screen.findByText("我的投资成长")).toBeVisible();
+});
+
+it("never treats an unpriced holding as zero", async () => {
+  const { rpc, mount } = setup();
+  rpc.mockResolvedValueOnce({ data: { ...page, value: null, profit: null, published: null }, error: null });
+  mount();
+  expect(await screen.findByText("暂时无法估值")).toBeVisible();
+  expect(screen.getByText("待估值")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "我的标普500" })).toBeVisible();
+  expect(screen.queryByText("5.00 USD")).toBeNull();
 });

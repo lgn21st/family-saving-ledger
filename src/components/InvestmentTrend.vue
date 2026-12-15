@@ -1,7 +1,7 @@
 <template>
-  <section class="surface-card p-4" aria-label="投资成长">
+  <section class="surface-card p-4" aria-label="我的投资成长">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="font-bold text-slate-800">投资成长</h3>
+      <h3 class="font-bold text-slate-800">我的投资成长</h3>
       <span class="text-xs text-slate-500">美元 USD</span>
     </div>
     <div class="my-2 grid grid-cols-4 rounded-xl bg-brand-50 p-1" role="group" aria-label="趋势范围">
@@ -59,8 +59,8 @@
       <div class="flex justify-between text-xs text-slate-500">
         <span>{{ visible[0].day }}</span><span v-if="visible.length > 1">{{ last.day }}</span>
       </div>
-      <p v-if="endpoints.length > 1 || last.period !== period" class="mt-2 text-xs">
-        各期分开计算，清仓日保留转回前的金额。
+      <p v-if="range === '全部' || endpoints.length > 1 || last.period !== period" class="mt-2 text-xs">
+        每期重新计算，清仓日保留转回前的金额。
       </p>
     </template>
     <p v-else class="py-3 text-sm">这段时间还没有投资记录。</p>
@@ -75,8 +75,8 @@ const props = defineProps<{ points: InvestmentPoint[]; period: number; today: st
 const ranges = ["近30天", "近1年", "本期", "全部"] as const;
 const range = ref<(typeof ranges)[number]>("本期");
 const lines = [
-  { key: "total", title: "账户总额", color: "#9361c9", style: "solid" },
-  { key: "principal", title: "累计本金", color: "#549acc", style: "dashed" },
+  { key: "total", title: "现在有多少钱", color: "#9361c9", style: "solid" },
+  { key: "principal", title: "一共投入多少", color: "#549acc", style: "dashed" },
 ] as const;
 const visible = computed(() => {
   const scope = range.value;
