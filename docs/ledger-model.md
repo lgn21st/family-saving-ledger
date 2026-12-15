@@ -1,132 +1,76 @@
-# Ledger model and invariants
+# 账本规则
 
-## Tables
+[架构](architecture.md) · [数据库与运维](database.md) · [家长指南](parent-guide.md)
 
-- `app_users`: parent/child role, PIN, avatar, active/archive audit fields.
-- `accounts`: child owner, creator, currency, active/close audit fields.
-- `transactions`: positive amount, currency, type, transfer links, interest month, request receipt and void audit fields.
-- `settings`: annual interest rate and timezone.
-- `interest_log`: per-account monthly interest audit.
+## 数据与权限
 
-## Roles and lifecycle
+| 数据 | 主要表 |
+| --- | --- |
+| 身份、角色、头像、PIN 和归档 | `app_users` |
+| 币种、账户归属与关闭记录 | `accounts` |
+| 金额、转账关联、回执与作废 | `transactions` |
+| 年利率、时区与结息记录 | `settings`、`interest_log` |
+| 家庭投资计划、孩子账户、资金事件与已采纳价格 | `investment_plan`、`investment_accounts`、`investment_entries`、`investment_quotes` |
 
-- Only an active parent may create or mutate ledger data.
-- Children are read-only.
-- Archived users cannot log in or restore a session.
-- Account closure and child archival require locked authoritative zero balances.
-- Closing or archiving hides active entities but retains transactions and audit history.
+### 权限边界
 
-### Trusted family API boundary
+- 应用只允许启用中的家长写账，孩子只读。归档后不能登录或恢复会话。关户与归档须加锁核实余额为零，保留流水及审计记录。已开投资账户的孩子另受归档限制。
+- PIN 只适合可信家庭。浏览器通过 REST 和 RPC 访问账本，两个 API 角色均可读取家庭数据，也可新增孩子、有效账户及非利息交易。更新仅限改名、归档、关户、备注和作废相关列。校验家长 ID 不能证明调用者身份。
+- 设置和结息日志对浏览器只读。月结由特权服务端角色执行。GraphQL 已停用。
 
-The PIN client uses REST and invoker RPCs. Both API roles can still read family data.
-They may insert children, active accounts and non-interest entries, and update only
-the columns used by rename, archival, closure, note and void operations. Settings
-and interest logs are read-only for these roles. Row checks on parent IDs do not
-authenticate the caller. This model is unsuitable for untrusted clients.
-Monthly settlement uses privileged server roles. GraphQL is disabled.
+## 储蓄交易
 
-## Transactions and balances
+- 金额为正。`deposit`、`transfer_in`、`interest` 增加余额，`withdrawal`、`transfer_out` 减少余额。作废流水不参与余额或计息。
+- 取款、转账和作废在数据库事务内检查余额，不允许透支。作废按 UUID 顺序锁定账户，拒绝已关闭的账户。
+- 转账双方必须不同、有效且同币种。两条流水共用 `transfer_group_id`、金额和币种。作废任一侧时按 UUID 顺序锁定两条流水并同时作废。
+- 存取与转账允许传入家长范围内的请求 UUID。相同编号和原参数返回原流水，即使已作废或关户。改参数会被拒绝。转账回执保存在转出行，失败不留回执。
 
-- Types: `deposit`, `withdrawal`, `transfer_in`, `transfer_out`, `interest`.
-- Amounts are positive; withdrawal and transfer-out contribute negative balance.
-- Voided transactions are excluded from balances and interest.
-- Withdrawal, transfer and void RPCs reject insufficient or negative resulting balances inside the database transaction.
-- Voiding locks affected accounts in UUID order and refuses inactive accounts.
-- Deposit/withdrawal and transfer RPCs accept an optional request UUID scoped to the active parent. The same ID and original inputs return the original transaction(s), including after voiding or closing; different inputs are rejected.
-- A transfer stores its receipt on the outgoing row. Failed writes leave no receipt; legacy callers may omit the ID.
+## 备注更正
 
-## Note corrections
+仅启用中的家长能更改普通交易备注，孩子查看当前值。作废、系统利息和投资关联流水不可编辑。只保存当前备注，实际变化才递增版本，空值归一为 null。保存时加锁比对版本，冲突返回最新行，即使文字已改回也不覆盖。更正不改变交易标识、金额、币种、账户、类型、时间、余额、利息和原始请求回执。
 
-- Only active parents may edit notes; children view the current note. Voided transactions and system interest notes cannot be edited.
-- Note edits preserve IDs, amount, currency, account, type, time, request ID and original request input; balances and interest are unaffected.
-- Only the current note is stored; there is no note-edit audit history. Each actual text change increments the concurrency version. Empty notes are normalized to null; no-op saves do not increment the version.
-- Saves compare the expected revision under locks. Stale drafts receive the latest row without overwriting it, including when the text changed back to an earlier value.
-- Transfer edits lock accounts and rows in UUID order, update both user notes and concurrency versions atomically, retaining their original system prefixes.
-- `user_note` is derived from `note` and the stored transfer `note_prefix`. Legacy prefixes are recovered only from original receipts or exact labels/empty-note suffixes; unrecognizable legacy text remains unchanged and is not automatically editable.
-- The new transfer RPC stores the system prefix separately. Original request receipts remain valid after note corrections.
+转账按 UUID 顺序锁定账户与流水，同时更新双方备注和版本。系统前缀 `note_prefix` 独立保存，结合 `note` 得出 `user_note`。旧前缀仅从原始回执、精确标签或空备注后缀恢复，无法识别时保留原文并禁止自动编辑。
 
-## Transfers
+## 月度结息
 
-- Source and target differ, remain active and use the same currency.
-- The pair shares `transfer_group_id`, amount and currency.
-- Voiding either side locks both rows in UUID order and voids both.
+按 `settings.annual_rate`、`settings.timezone` 和每日余额计算。补发利息记在下月初，使后续月份计入复利。按固定顺序处理账户，每个账户每月串行结算，最多一笔未作废利息和一条日志。系统利息不能通过普通命令改备注或作废，暂无更正操作。
 
-## Interest
+## 投资账户与赠予
 
-- System interest transactions are read-only: ordinary transaction commands cannot edit their notes or void them.
-- Interest correction is deferred until a concrete settlement error requires it; no correction operation is implemented yet.
+- 每个家庭一份计划，新库默认为 disabled。首次启用固定起算时间。重复启用不能恢复暂停计划。暂停保留日历，恢复时从上次记录的次日补齐。计划锁保证并发补赠不会重复。
+- 每名孩子按 child_id 唯一开户，保留开户时区。没有储蓄账户也能参加。计划启用后新增的孩子在暂停期也会开户。已开户的孩子不能普通归档。浏览器角色没有投资表和内部操作的直接权限。
+- 每个孩子每个家庭日仅一笔 5 USD 赠予，跨期连续，含周末和节假日，禁止单独删除。首日取开户时间与当地 08:00 中较晚者，此后每天 08:00 到期。赠予不改变储蓄余额与利息。
 
-- Use `settings.annual_rate` and `settings.timezone`.
-- Compute monthly interest from daily balances.
-- Stamp catch-up interest at the next month start in `settings.timezone` so later months compound.
-- Enforce one non-void interest transaction and one log per account/month.
-- Serialize settlement per account/month and process accounts in deterministic order.
+## 投资与储蓄之间的资金操作
 
-## RPC surface
-
-- `apply_transaction`
-- `transfer_between_accounts`
-- `void_transaction`
-- `update_transaction_note`
-- `close_account`
-- `archive_child`
-- `create_child`
-- `update_child_name`
-- `create_account`
-- `update_account_name`
-- `run_monthly_interest`
-- `get_account_balance`
-- `get_balance_before_date`
-
-Treat migration files as the source of truth for exact signatures.
-
-## SPY investment calendar (2A)
-
-- One household row in `investment_plan` starts disabled. The first enable fixes the start instant. Repeated enable does not resume a paused plan.
-- `investment_accounts.child_id` is both the primary key and a restrictive reference to the child. Enrollment includes active children without savings accounts. A new child joins even during a pause. Each account retains its enrollment timezone.
-- Each gift in `investment_entries` starts as a pending USD 5 gift, unique by child and local day across periods. The first due instant is the later of enrollment and 08:00 local time. Subsequent days include weekends. No storage balance, savings transaction, interest or market value changes.
-- The locked plan serializes catch-up from the last recorded day. Pausing defers writes without skipping days. Resume catches up through the current due day. Gift dates must form a continuous prefix and must never be deleted individually.
-- Enrollment prevents ordinary archival, including during a pause. Permanent exit and settlement are not implemented in 2A. No investment relation or internal operation is granted to browser roles.
-
-## SPY settlement (2B, oracle simulation)
-
-- A gift starts pending. Settlement assigns a quote and positive shares together, only if due at publication. Later quotes never reprice a filled row.
-- The single RHSPY/USD feed has fixed chain, proxy and precision. Store raw integers and round IDs without floating point conversion. The first observation of a round is retained. Reject changed price or publication time for the same round and ignore older rounds.
-- Both publication and settlement must fall within the New York weekly session and be at most 24 hours apart. External verification must cover special closures, oracle pause and sequencer recovery.
-- Round each gift to 18 decimal places before summing shares. Mark the current period at the latest accepted price and round to cents. Exclude pending gifts from cost and profit. Without holdings, valuation and profit are null.
-
-## Investment read model (2C)
-
-- `read_investment(actor, child, before)` is read-only. An active parent may read a single active child. An active child may read only their own position. Actor IDs follow the existing trusted PIN model and do not authenticate an untrusted caller.
-- Return null for a disabled plan or missing account. Read current holdings and separate cross-period receipts. Paginate gifts by exclusive family day, ten rows at a time. Quote prices and shares travel as decimal strings. Pending gifts are excluded from monthly contributions, funded principal and profit.
-
-## SPY savings movements (3, oracle simulation)
-
-- Only the private backend can create linked movements. An active parent and request UUID identify a receipt across all savings commands. An exact retry returns the original result before checking new periods or quotes. Changed inputs fail.
-- Debit the child's active savings account immediately. Record the independently agreed USD amount as pending until the next family day at 08:00. No FX conversion. Pending orders prevent closure, earn no savings interest and have no investment profit.
-- Reconcile all due gifts before liquidation. Require a fresh verified observation for preview and a later one for confirmation. Reject any pending order or change in terms. Redeem all shares at once, rounded to USD cents, credit the agreed savings amount and advance the period atomically. The gift calendar never resets.
-- A linked withdrawal or deposit retains its balance and interest direction. Classify it separately in monthly totals. Never edit, void or delete it independently. Closed profit uses the recorded payout less that period's invested principal.
-
-## Scheduled SPY settlement (4B, oracle simulation)
-
-- Commit due gifts before contacting the oracle. A failed fetch leaves the gifts pending. Recheck the uninterrupted active generation and restore guard under the plan lock before filling.
-- Require the same reviewed continuous market interval for publication and execution, a recent block and observation (60 seconds), and a verified sequencer state past the configured recovery interval. Never price using a quote from before recovery. Missing signals prevent settlement.
-- Operational status belongs to the local environment and is excluded from ledger sync. Replays reuse the existing per-day gift and fill rules.
-
-## Parent commands (4C, oracle simulation)
-
-- Production activation checks environment-specific clearance and scheduler credentials. Revalidate family membership, local date and generation under lock. Schedule and enqueue the first tick atomically with activation. A retry never resumes a paused plan.
-- Automatic settlement and redemption use the same expiring market configuration. Redemption preview may commit due fills. Confirmation requires another observation. Once committed, matching requests return the original receipt even across periods.
+- 仅启用中的家长账户可通过后台办理。家长和请求 UUID 在储蓄命令间唯一。相同业务重试返回原回执，已使用的请求编号不得改作其他操作。
+- 追加立即扣减孩子自己的有效储蓄账户，独立记录约定的美元金额，下一家庭日 08:00 起待买入，不维护汇率。待投资金没有投资盈亏，不再赚储蓄利息。仍有关联待投的储蓄账户不得关闭。
+- 关联交易保留存取方向，参与储蓄余额和利息计算，月度统计单独分类。不能单独编辑、作废或删除。已结束期的盈亏为兑付额减去该期全部赠予与自主追加。
 
 ## 生产每日参考价与清仓
 
-- 从纽约 2026-12-15 交易日起，计划锁串行处理补赠、定价和转回。每个纽约交易日 10:00 起至正常或提前收市前最多记一次，取结算任务看到的首个合格 SPY Token 买卖中间价。记录原有来源、分钟、区块和八位价格。休市、日历未知或无合格价时顺延，不回填旧报价。
+- 计划锁串行处理补赠、定价和转回。每个纽约交易日 10:00 起至正常或提前收市前最多记一次，取结算任务看到的首个合格 SPY Token 买卖中间价。记录原有来源、分钟、区块和八位价格。休市、日历未知或无合格价时顺延，不回填旧报价。
 - 采集验证资产、币种、合约、停牌和报价，数据库要求明确未暂停、发布不早于定价窗口、采样时价龄不超过 60 秒、结算时样本不超过 90 秒且价龄不超过 120 秒、价差不超过 0.2%。双池仅用于诊断。到期时间不晚于报价发布时间的本期资金逐笔换算 18 位份额。
 - 家长任何时段可预览全额转回。最近已记价格乘全部份额，四舍五入到美分，再加本期全部未买入金额，含尚未到期的追加。纯现金无需报价。预览会补赠，不触发买入。五分钟内按原期号、计划版本、请求、金额、份额和报价复核，变化需重新确认。原币到账金额由家长指定。一次入账并换期，重试返回原回执。
 - 旧期未买入行保留空报价和空份额，表示已原额退回。纯现金兑付行同样没有成交份额。只有 investment.pending_entries 中的当前期未成交赠予和追加可继续买入。已兑付本金不产生盈亏，日历跨期连续。
 
+[Robinhood Chain 官方说明](https://docs.robinhood.com/chain/stock-tokens/)描述了分红和拆股通过乘数调整每枚代币对应的份额。账本使用 tokenBid 和 tokenAsk，不另加分红。尚未跨真实公司行动核对，不承诺与含分红再投资的指数收益完全相同。
+
 ## 投资历史与账户总额
+
+有效家长可读取单个有效孩子，孩子只可读取自己。计划未开启或账户不存在时返回空。摘要按家庭日倒序分页，每页十笔本期赠予。完整历史包含各期赠予与储蓄回执，价格和份额用十进制字符串传输。
 
 账户总额为本期持仓市值加待买入金额。累计本金包含家人赠予和个人追加，追加从储蓄扣款日计入，成交后只改变持有形式。盈亏只计算已成交部分。
 
 选中 SPY 时调用 `read_investment_history`，沿用 `read_investment` 的身份及可见性检查。按开户时区和期号计算每日余额，使用当日结束前最后一笔有效报价，缺价沿用前值。清仓日保留兑付报价，下一期独立起算。历史按账本归属日还原，补赠归回原日，不记录当时屏幕快照。明细含各期赠予和储蓄回执。
+
+## RPC 索引
+
+签名与授权以 [数据库迁移](../supabase/migrations) 为准。
+
+| 用途 | 函数 |
+| --- | --- |
+| 成员和账户 | `create_child`、`update_child_name`、`archive_child`、`create_account`、`update_account_name`、`close_account` |
+| 记账 | `apply_transaction`、`transfer_between_accounts`、`void_transaction`、`update_transaction_note` |
+| 余额与月结 | `get_account_balance`、`get_balance_before_date`、`run_monthly_interest` |
+| 投资查询 | `read_investment`、`read_investment_history` |

@@ -1,22 +1,17 @@
-# Family Saving Ledger
+# Home Bank · 家庭储蓄账本
 
-面向家庭内部使用的储蓄账本 PWA。家长开户、记账、同币种转账、关户和归档孩子；孩子只读查看余额与流水。后端是 Supabase，按月结息。
+家长管理储蓄、记账和投资转回，孩子查看自己的余额、流水与投资成长。储蓄按月计息，投资按家庭约定的每日参考价记账。PIN 登录和现有权限仅适合可信家庭内部使用。
 
-PIN 登录和当前 RLS 模型只适合可信家人，不要当成公开多租户系统。
+## 使用与维护
 
-## 从这里读
-
-| 文档 | 内容 |
+| 任务 | 文档 |
 | --- | --- |
-| [开发与验证](docs/development.md) | 工具链、`.env.local`、Colima、日常 `pnpm run dev` |
-| [数据库与运维](docs/database.md) | migration、production、脚本、prod→开发库 |
-| [架构](docs/architecture.md) | 状态所有权、依赖与生命周期 |
-| [账本规则](docs/ledger-model.md) | 角色、交易、余额与结息不变量 |
-| [Home Bank 2.0](docs/home-bank-2.md) | 储蓄界面改造范围、交互与验收 |
-| [家庭投资长期设计](docs/family-investing.md) | 家庭契约、儿童界面、参考价与多资产演进 |
+| 了解家庭约定、追加投资、全部转回、查回执 | [家长指南](docs/parent-guide.md) |
+| 核对余额、计息、投资定价与权限 | [账本规则](docs/ledger-model.md) |
+| 理解界面、状态和数据流 | [架构](docs/architecture.md) |
+| 配置本机、运行测试、发布前端 | [开发与验证](docs/development.md) |
+| 迁移、同步、排障 | [数据库与运维](docs/database.md) · [投资运行检查](docs/database.md#投资运行检查) |
 
-## SPY 生产行情报告
+## 文档维护
 
-在已关联生产项目且已登录 Supabase CLI 的仓库运行 `pnpm market:report`。默认查询最近 7 天，可用 `pnpm market:report --days 1` 指定 1 至 45 天。查询只读，无需启动 Docker。将结果保存为 Markdown 可用 `pnpm market:report > market-report.md`。
-
-按新加坡时间显示，区间从首个可用样本或所选窗口起点开始，统计已结束的分钟，最新状态则包含当前分钟。告警次数按进入 DOWN 的次数统计，双池仅作诊断。每日定价和周末兑付见[账本模型](docs/ledger-model.md)。
+每条规则只在一处定义，其他页面链接引用。行为或命令变化时，同一批修改同步更新对应文档。规划落地后，把仍然有效的内容并入使用与维护文档，移除已完成的计划。历史变更通过 Git 查询。
