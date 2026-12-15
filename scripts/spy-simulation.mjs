@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { testHolidays } from "./spy-holidays.mjs";
 import { testAdmin } from "./spy-admin-smoke.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync, writeFileSync, renameSync } from "node:fs";
@@ -331,6 +332,7 @@ try {
       "--allow-net=127.0.0.1,rpc.mainnet.chain.robinhood.com", "scripts/spy-edge-smoke.ts", db,
     ], { stdio: "inherit" });
   } else if (mode === "test") {
+    process.stdout.write(`节假日结算通过 · ${testHolidays(sql)} 个时点 · 两人各 12 笔赠予\n`);
     testConcurrency();
     sql(read("scripts/sql/spy-strategies.sql"));
     process.stdout.write("三年模拟通过 · 甲每月追加 20 USD · 乙第三年全额转回并继续定投\n");
