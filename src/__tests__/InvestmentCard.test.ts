@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/vue";
 import userEvent from "@testing-library/user-event";
 import { flushPromises } from "@vue/test-utils";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, ref, type Ref } from "vue";
 import { expect, it, vi } from "vitest";
 import InvestmentCard from "../components/InvestmentCard.vue";
 import { useInvestment } from "../composables/useInvestment";
@@ -17,13 +17,13 @@ const page: Investment = {
   more: true,
 };
 
-function setup() {
+function setup(savingsId?: Ref<string | null>) {
   const actor = ref<AppUser | null>({ id: "parent", name: "爸爸", role: "parent" });
   const child = ref<AppUser>({ id: "a", name: "甲", role: "child" });
   const rpc = vi.fn<SupabaseRpcClient["rpc"]>();
   const mount = () => render(defineComponent({
     setup() {
-      const { state } = useInvestment({ rpc }, actor, child);
+      const { state } = useInvestment({ rpc }, actor, child, savingsId);
       return () => h("div", [h("button", { onClick: state.select }, "查看投资"), h(InvestmentCard, { state })]);
     },
   }));
@@ -142,4 +142,27 @@ it("groups complete months and keeps previous periods separate on the chart", as
   expect(screen.queryByText("2025 年 10 月")).toBeNull();
   await user.click(screen.getByRole("button", {name: "全部记录"}));
   expect(screen.getByText("2025 年 10 月")).toBeVisible();
+});
+
+it("loads the summary while the first savings account is being selected", async () => {
+  const savings = ref<string | null>(null);
+  const { rpc, mount } = setup(savings);
+  rpc.mockResolvedValueOnce({ data: { ...page, trend: undefined }, error: null });
+  mount();
+  savings.value = "sgd";
+  await flushPromises();
+  expect(rpc.mock.calls.map(([name]) => name)).toEqual(["read_investment"]);
+});
+
+it("keeps the summary and offers retry when an investment-only child cannot load history", async () => {
+  const { rpc, mount } = setup(ref<string | null>(null));
+  rpc.mockResolvedValueOnce({ data: { ...page, trend: undefined }, error: null })
+    .mockResolvedValueOnce({ data: null, error: { message: "missing history RPC" } })
+    .mockResolvedValueOnce({ data: page, error: null });
+  mount();
+  await flushPromises();
+  expect(rpc.mock.calls.map(([name]) => name)).toEqual(["read_investment", "read_investment_history"]);
+  expect(screen.getByText(/上次估值/)).toHaveTextContent("$12.00");
+  await userEvent.click(screen.getByText("重试投资记录"));
+  expect(await screen.findByText("投资成长")).toBeVisible();
 });

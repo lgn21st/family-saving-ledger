@@ -22,7 +22,8 @@ export function useInvestment(client: SupabaseRpcClient, user: Ref<AppUser | nul
     const childId = child.value?.id;
     if (!actor || !childId) return;
     const token = ++request;
-    const full = state.selected || savingsId?.value === null;
+    // During login a null savings ID can mean selection is still in progress.
+    const full = state.selected;
     state.loading = true;
     state.error = false;
     try {
@@ -37,7 +38,7 @@ export function useInvestment(client: SupabaseRpcClient, user: Ref<AppUser | nul
       else if (savingsId?.value === null) state.selected = true;
       if (page && state.selected && !full) void load();
     } catch {
-      if (request === token) state.error = true;
+      if (request === token && (!full || state.selected)) state.error = true;
     } finally {
       if (request === token) state.loading = false;
     }
