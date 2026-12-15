@@ -89,6 +89,7 @@ const sql = (input) =>
   }).trim();
 const read = (path) => readFileSync(path, "utf8");
 function migrate() {
+  sql("create schema if not exists extensions;");
   const files = readdirSync("supabase/migrations")
     .filter((f) => f.endsWith(".sql") && f !== "20261214080100_investment_transport.sql")
     .sort();

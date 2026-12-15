@@ -45,9 +45,9 @@ it('uses the linked project, starts read-only and authorizes a write only after 
   await expect(enable(false)).rejects.toThrow('已取消')
   expect(execFileSync).toHaveBeenCalledTimes(1)
   expect(await enable(true)).toEqual({ state: 'active' })
-  expect(execFileSync.mock.calls.map(([cmd, args]) => [cmd, args[2], args.at(-1)])).toEqual(
-    ['--read-only', '--read-only', '--yes'].map(
-      (flag) => ['supabase', '--remote=aaaaaaaaaaaaaaaaaaaa', flag],
+  expect(execFileSync.mock.calls.map(([cmd, args]) => [cmd, args[2], args.at(-1), args.at(-2).startsWith('set transaction read only; ')])).toEqual(
+    [true, true, false].map(
+      (flag) => ['supabase', '--remote=aaaaaaaaaaaaaaaaaaaa', '--yes', flag],
     ),
   )
 })

@@ -1,5 +1,13 @@
 # 数据库与运维
 
+## 生产结算（5D）
+
+生产使用 spy-watch 和独立的 homebank-spy-settle。下文 4B 至 4D 的 Chainlink 凭据、spy-tick 调度和本机历史预检只适用于旧方案演练。不要在生产启用第二个定价任务。
+
+- 用 `pnpm investment:status --production` 核对家庭、时区、冻结标志、任务、待投和最后报价。用 `pnpm market:report --days 1` 核对采集。两个 Healthchecks 监控采集和行情，结算另查 cron.job_run_details 和 investment.tick_status.finished_at。连续三分钟未更新需核查任务。
+- 首次部署仅在目标数据库核对 spy_watch_url、采集及日历后写入 investment.watch_project(project)，登记 `select cron.schedule('homebank-spy-settle','* * * * *','select investment.watch_tick()')`。确认未启用时任务成功且无投资记录，获准后运行 `pnpm investment:enable --production`。当前交易日历覆盖至 2027 年末，提前更新采集端和数据库提前收市时间。
+- 用 `pnpm investment:pause --production` 暂停。恢复用 `pnpm investment:resume --production`，会补齐暂停期赠予。全额转回须在同一有效样本内复核确认。报价变化重新预览。恢复副本不得复制绑定或调度。
+
 本文是 schema、开发库、production 和相关脚本的唯一操作说明。
 环境见 [开发与验证](development.md)。账本不变量与 RPC 列表见
 [账本规则](ledger-model.md)。

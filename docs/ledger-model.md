@@ -88,7 +88,7 @@ Treat migration files as the source of truth for exact signatures.
 - The locked plan serializes catch-up from the last recorded day. Pausing defers writes without skipping days. Resume catches up through the current due day. Gift dates must form a continuous prefix and must never be deleted individually.
 - Enrollment prevents ordinary archival, including during a pause. Permanent exit and settlement are not implemented in 2A. No investment relation or internal operation is granted to browser roles.
 
-## SPY settlement (2B)
+## SPY settlement (2B, oracle simulation)
 
 - A gift starts pending. Settlement assigns a quote and positive shares together, only if due at publication. Later quotes never reprice a filled row.
 - The single RHSPY/USD feed has fixed chain, proxy and precision. Store raw integers and round IDs without floating point conversion. The first observation of a round is retained. Reject changed price or publication time for the same round and ignore older rounds.
@@ -107,13 +107,20 @@ Treat migration files as the source of truth for exact signatures.
 - Reconcile all due gifts before liquidation. Require a fresh verified observation for preview and a later one for confirmation. Reject any pending order or change in terms. Redeem all shares at once, rounded to USD cents, credit the agreed savings amount and advance the period atomically. The gift calendar never resets.
 - A linked withdrawal or deposit retains its balance and interest direction. Classify it separately in monthly totals. Never edit, void or delete it independently. Closed profit uses the recorded payout less that period's invested principal.
 
-## Scheduled SPY settlement (4B)
+## Scheduled SPY settlement (4B, oracle simulation)
 
 - Commit due gifts before contacting the oracle. A failed fetch leaves the gifts pending. Recheck the uninterrupted active generation and restore guard under the plan lock before filling.
 - Require the same reviewed continuous market interval for publication and execution, a recent block and observation (60 seconds), and a verified sequencer state past the configured recovery interval. Never price using a quote from before recovery. Missing signals prevent settlement.
 - Operational status belongs to the local environment and is excluded from ledger sync. Replays reuse the existing per-day gift and fill rules.
 
-## Parent commands (4C)
+## Parent commands (4C, oracle simulation)
 
 - Production activation checks environment-specific clearance and scheduler credentials. Revalidate family membership, local date and generation under lock. Schedule and enqueue the first tick atomically with activation. A retry never resumes a paused plan.
 - Automatic settlement and redemption use the same expiring market configuration. Redemption preview may commit due fills. Confirmation requires another observation. Once committed, matching requests return the original receipt even across periods.
+
+## Production watch settlement (5D)
+
+- The project binding and minute job are environment-local. Under the plan lock, active unfrozen accounts accrue gifts even without a sample. Pause prevents both operations. Resume catches up missing days.
+- Use only the newest spy_watch sample with reason ok and down false. The collector verifies the Token, regular session, USDG and both pools. No diagnostic fallback. Sample age is at most 90 seconds and publication age at most 120 seconds. Reject pre-open publications, execution after close and price history regression.
+- The proxy field identifies REST plus the SPY Token address. Round is the UTC minute, block is the verification height, answer is the Token bid/ask midpoint rounded to eight decimals. Keep the first accepted quote. Fill each due row once using the original 18-place rule.
+- Payout confirmation rechecks the same sample and terms at a later database time. A changed minute requires another preview. No independent oracle request.

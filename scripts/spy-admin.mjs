@@ -38,8 +38,9 @@ function connect(production) {
             '--remote=' + target,
             '-o',
             'json',
-            'select (' + statement + ')::text as result',
-            write ? '--yes' : '--read-only',
+            // CLI --read-only switches roles and cannot execute private ledger functions.
+            (write ? '' : 'set transaction read only; ') + 'select (' + statement + ')::text as result',
+            '--yes',
           ]),
         )
         const rows = data.rows ?? data
@@ -184,7 +185,7 @@ export async function admin(args, open = connect, ask = confirm, read = sample, 
   }
   const move = async (terms) => {
     let obs = null
-    if (!isBuy) {
+    if (!isBuy && preview.uptimeFeed !== null) {
       const row = await read(preview.uptimeFeed)
       check(!row.error, '无法验证行情，请稍后重试')
       obs = { ...row, feed: preview.uptimeFeed }

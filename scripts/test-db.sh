@@ -76,3 +76,4 @@ run_rollback_test \
   "Investment parent command tests"
 
 run_rollback_test supabase/tests/spy_watch.sql SPY_WATCH_TESTS_PASSED "Observer isolation and dispatch"
+run_rollback_test supabase/tests/watch_settlement.sql WATCH_SETTLEMENT_PASSED "Watch settlement and payout"
