@@ -9,7 +9,7 @@ import { sample } from '../supabase/functions/spy-tick/oracle.mjs'
 const plans = ['enable', 'pause', 'resume']
 const commands = ['status', ...plans, 'receipt', 'contribute', 'withdraw']
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
-const money = /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/
+export const money = /^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/
 // Encode even database-sourced names as data, never as SQL or terminal control sequences.
 const json = (value) =>
   value == null
@@ -22,7 +22,7 @@ const check = (ok, message) => {
   if (!ok) throw Error(message)
 }
 
-function connect(production) {
+export function connect(production) {
   const run = (cmd, args) =>
     execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
   if (production) {
@@ -218,33 +218,39 @@ export async function admin(args, open = connect, ask = confirm, read = sample, 
   return move(terms)
 }
 
+export function reportError(error) {
+  const detail = String(error.stderr ?? '')
+  const reason = [
+    'Preview changed',
+    'Not cleared',
+    'Insufficient balance',
+    'Position not ready',
+    'Quote rejected',
+    'Fresh verified quotation required',
+    'Request mismatch',
+    'Investment unavailable',
+  ].find((key) => detail.includes(key))
+  const messages = {
+    'Preview changed': '预览已变化，请重新核对',
+    'Not cleared': '行情尚未验收或验收已过期',
+    'Insufficient balance': '储蓄余额不足',
+    'Position not ready': '没有可清仓持仓或仍有待投资金',
+    'Fresh verified quotation required': '当前没有有效报价，请在交易时段重试',
+    'Quote rejected': '报价暂不可用，请核对时段、暂停和恢复状态',
+    'Request mismatch': '请求 ID 已用于不同操作',
+    'Investment unavailable': '计划未运行或副本已冻结',
+  }
+  const message = error.stderr
+    ? (messages[reason] ?? '数据库操作未确认，请先核对状态或使用原请求 ID 查回执')
+    : error.message
+  process.stderr.write(message + '\n')
+  process.exitCode = 1
+}
+
 if (import.meta.main) {
   try {
     show(await admin(process.argv.slice(2)))
   } catch (error) {
-    const detail = String(error.stderr ?? '')
-    const reason = [
-      'Preview changed',
-      'Not cleared',
-      'Insufficient balance',
-      'Position not ready',
-      'Quote rejected',
-      'Request mismatch',
-      'Investment unavailable',
-    ].find((key) => detail.includes(key))
-    const messages = {
-      'Preview changed': '预览已变化，请重新核对',
-      'Not cleared': '行情尚未验收或验收已过期',
-      'Insufficient balance': '储蓄余额不足',
-      'Position not ready': '没有可清仓持仓或仍有待投资金',
-      'Quote rejected': '报价暂不可用，请核对时段、暂停和恢复状态',
-      'Request mismatch': '请求 ID 已用于不同操作',
-      'Investment unavailable': '计划未运行或副本已冻结',
-    }
-    const message = error.stderr
-      ? (messages[reason] ?? '数据库操作未确认，请先核对状态或使用原请求 ID 查回执')
-      : error.message
-    process.stderr.write(message + '\n')
-    process.exitCode = 1
+    reportError(error)
   }
 }

@@ -1,5 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { manage } from './spy-manage.mjs'
 import { admin } from './spy-admin.mjs'
 
 export async function testAdmin(sql) {
@@ -45,6 +49,29 @@ export async function testAdmin(sql) {
     select apply_transaction('${account}','deposit',40,'模拟','${actor}',gen_random_uuid());`)
   await assert.rejects(execute('contribute', buy, () => false), /已取消/)
   assert.equal(Number(run(`select get_account_balance('${account}')`)), 40)
+  const dir = mkdtempSync(join(tmpdir(), 'spy-menu-'))
+  const output = []
+  const menu = (answers, feed, connection = open) => manage(['--dev'], () => {
+    assert.ok(answers.length, 'Unexpected prompt')
+    return answers.shift()
+  }, line => output.push(line), connection, dir, feed)
+  const choices = (await execute('status')).储蓄账户.filter(a => a.child === child)
+  const index = String(choices.findIndex(a => a.id === account) + 1)
+  const input = ['2', '1', '1', index, '40', '30']
+  await assert.rejects(menu([...input, '']), /已取消/)
+  const interrupted = prod => {
+    const db = open(prod)
+    return { ...db, query(statement, write) {
+      const result = db.query(statement)
+      if (write) throw Error('response lost')
+      return result
+    } }
+  }
+  await assert.rejects(menu([...input, 'y'], undefined, interrupted), /response lost/)
+  await assert.rejects(menu(['2']), /核对上次请求/)
+  await menu(['5'])
+  assert.match(output.at(-1), /追加投资.*40 SGD.*30.00 USD/)
+  buy[buy.indexOf('--request') + 1] = output.at(-1).split(' ').at(-1)
   const debit = await execute('contribute', buy)
   assert.equal(debit.usd, 30)
   assert.equal((await execute('pause')).state, 'paused')
@@ -74,7 +101,6 @@ export async function testAdmin(sql) {
     sequencerSince: '2027-01-10T00:00:00Z',
   })
   await assert.rejects(execute('withdraw', sell, () => false), /已取消/)
-  const prompts = []
   // A round change after preview must not pay out. Retry with the same request.
   const changed = () => {
     const quote = read()
@@ -84,15 +110,19 @@ export async function testAdmin(sql) {
   await assert.rejects(execute('withdraw', sell, () => true, changed), /Preview changed/)
   assert.equal(Number(run(`select get_account_balance('${account}')`)), 0)
   calls = 0
-  const credit = await execute('withdraw', sell, (word) => {
-    prompts.push(word)
-    return true
-  }, read)
-  assert.deepEqual(prompts, ['PREVIEW', 'WITHDRAW'])
+  await menu(['3', '1', '1', index, '280', 'PREVIEW', 'y'], read)
+  assert.match(output.at(-1), /全部转回.*280 SGD.*40.00 USD/)
+  const savedPayout = output.at(-1).split(' ').at(-1)
+  sell[sell.indexOf('--request') + 1] = savedPayout
+  const credit = await execute('withdraw', sell)
+  await menu(['4'])
+  assert.match(output.at(-2), /全部转回/)
+  assert.match(output.at(-1), /追加投资/)
+  rmdirSync(dir)
   assert.equal(calls, 2)
   assert.equal(credit.usd, 40)
   assert.deepEqual(await execute('withdraw', sell), credit)
-  assert.deepEqual(await execute('receipt', ['--actor', actor, '--request', payout]), credit)
+  assert.deepEqual(await execute('receipt', ['--actor', actor, '--request', savedPayout]), credit)
   assert.equal(Number(run(`select get_account_balance('${account}')`)), 280)
   assert.equal((await execute('status')).持仓[0].period, 2)
   const cards = JSON.parse(run(`select jsonb_agg(read_investment('${actor}',id) order by id)

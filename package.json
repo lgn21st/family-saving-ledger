@@ -9,6 +9,7 @@
   },
   "scripts": {
     "market:report": "node scripts/market-report.mjs",
+    "investment:manage": "node scripts/spy-manage.mjs",
     "investment:status": "node scripts/spy-admin.mjs status",
     "investment:enable": "node scripts/spy-admin.mjs enable",
     "investment:pause": "node scripts/spy-admin.mjs pause",
