@@ -86,12 +86,12 @@ TransactionsList 在最近四笔和完整历史之间切换，详情按交易 ID
 ## SPY 储蓄关联（第三阶段）
 
 后台通过私有函数 investment.transfer 锁定请求、用户、储蓄账户、家庭计划和投资账户。
-同一事务保存两侧记录，清仓后仅递增期号。行情由受信后台在事务外读取，正式接入仍待验证。
+同一事务保存两侧记录，清仓后仅递增期号。生产清仓直接读取最后一次已入账的参考价和本期待投资金。
 read_investment 的 rows 只分页本期赠予，低频追加与清仓回执单列在 movements，避免同日多笔漏读。
 personalPending 是 pending 中来自孩子的部分。流水的 investment_kind 决定显示、筛选与月度分类，
 原 type 仍决定储蓄余额、图表和计息方向。页面没有投资写入入口。
 
-## SPY 调度（4B）
+## SPY 模拟调度（4B，仅隔离演练）
 
 pg_cron 每 15 分钟调用私有 dispatch_tick，pg_net 提交带时间戳签名的 POST。
 spy-tick 独立校验 90 秒内的 HMAC，忽略请求体和查询参数。此函数关闭网关 JWT 检查，其他入口不变。
@@ -101,4 +101,10 @@ finish_tick 锁定计划核对版本、时段、暂停和恢复信号，调用�
 
 ## 家长命令（4C）
 
-Node 命令通过本地 Docker 或已链接的 Supabase CLI 调用私有数据库函数。计划确认绑定项目、家庭日、时区、成员和计划版本。行情验收配置从 Edge 环境变量迁移到 investment.clearance，按项目和有效期读取。清仓和自动结算共享取价模块及 finish_tick 校验。家长命令不注册浏览器写入接口。
+Node 命令通过本地 Docker 或已链接的 Supabase CLI 调用私有数据库函数。计划确认绑定项目、家庭日、时区、成员和计划版本。生产绑定 watch_project 后使用每日参考价，旧的 clearance 仅用于隔离演练。家长命令不注册浏览器写入接口。
+
+## 每日定价与家庭投资教育
+
+spy-watch 每分钟保存样本，homebank-spy-settle 独立补赠与定价。daily_health 用数据库时间检查结算心跳、赠予与应有的每日价格。双池诊断与家庭兑付解耦。规则见[账本模型](ledger-model.md)。
+
+界面共用 src/utils/investment.ts 的资产名称和总额。明细用期号区分待买入与已退回，从本期实际已买入的同额赠予中比较高低价格对应的份额。只有一种资产时保持一个账户入口。

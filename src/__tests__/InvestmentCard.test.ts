@@ -178,3 +178,19 @@ it("never treats an unpriced holding as zero", async () => {
   expect(screen.getByRole("heading", { name: "我的标普500" })).toBeVisible();
   expect(screen.queryByText("5.00 USD")).toBeNull();
 });
+
+it("distinguishes cash returned before purchase and compares only this period's gift units", async () => {
+  const { rpc, mount } = setup();
+  rpc.mockResolvedValueOnce({ data: { ...page, period: 2, pending: 0, rows: [
+    { period: 2, day: "2026-12-13", amount: 5, price: "500", shares: "0.01", published: page.published },
+    { period: 2, day: "2026-12-12", amount: 5, price: "625", shares: "0.008", published: page.published },
+    { period: 1, day: "2026-12-11", amount: 5, price: null, shares: null, published: null },
+  ], movements: [{ id: "cash", kind: "payout", period: 1, created: page.published, local: 7,
+    currency: "SGD", usd: 5, profit: 0, shares: null, price: null, published: null, due: page.published }],
+  }, error: null });
+  mount();
+  expect(await screen.findByText(/同样是家人送的/)).toHaveTextContent(/0.008000.*0.010000/);
+  expect(screen.getByText(/已原额转回 \$5.00/)).toBeVisible();
+  expect(screen.getByText("未买入，已原额转回")).toBeVisible();
+  expect(screen.queryByText(/起等待买入/)).toBeNull();
+});

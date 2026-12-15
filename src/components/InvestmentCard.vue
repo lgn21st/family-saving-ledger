@@ -88,6 +88,10 @@
           <p v-else>尚无参考报价</p>
         </div>
       </details>
+      <p v-if="example" class="mb-3 text-xs leading-5 text-slate-600">
+        同样是家人送的 5 美元，{{ example.high.day }} 买到 {{ example.high.shares }} 份，
+        {{ example.low.day }} 买到 {{ example.low.shares }} 份。每份价格低时，同样的钱能买到更多份。
+      </p>
       <p v-if="months.length > 3 && !all" class="mb-2 text-xs text-slate-500">最近三个有记录的月份</p>
       <p v-if="!months.length">还没有记录</p>
       <section
@@ -106,7 +110,7 @@
               >
             </span>
             <span class="text-xs text-slate-500"
-              >已买入 {{ money(m.total - m.pending) }} · 等待买入 {{ money(m.pending) }}</span
+              >已买入 {{ money(m.total - m.pending - m.returned) }} · 等待买入 {{ money(m.pending) }}<template v-if="m.returned"> · 已原额转回 {{ money(m.returned) }}</template></span
             >
           </summary>
           <ol v-if="expanded.has(m.month)" class="divide-y divide-brand-100 rounded-xl bg-brand-50 px-3">
@@ -119,7 +123,7 @@
                 <p class="numeric mt-1">{{ units(row.shares) }} 份</p>
                 <p class="text-slate-600">{{ stamp(row.published) }} 买入 · 每份 ${{ price(row.price) }}</p>
               </template>
-              <p v-else>等待买入</p>
+              <p v-else>{{ row.period && row.period < data.period ? "未买入，已原额转回" : "等待买入" }}</p>
             </li>
           </ol>
         </details>
@@ -139,6 +143,7 @@
           <p v-if="item.published" class="text-xs">
             {{ units(item.shares) }} 份 · 每份 ${{ price(item.price) }} · {{ stamp(item.published) }} 报价
           </p>
+          <p v-else-if="item.kind === 'payout' || item.period < data.period" class="text-xs">未买入，已原额转回</p>
           <p v-else class="text-xs">{{ stamp(item.due) }} 起等待买入</p>
         </article>
       </section>
@@ -187,17 +192,26 @@ function toggleMonth(month: string, event: Event) {
   if ((event.currentTarget as HTMLDetailsElement).open) expanded.value.add(month);
   else expanded.value.delete(month);
 }
+const example = computed(() => {
+  const gifts = data.value?.rows.filter(r => r.period === data.value?.period && r.price && r.shares && r.amount === 5) ?? [];
+  if (gifts.length < 2) return null;
+  const high = gifts.reduce((a,b) => Number(a.price) > Number(b.price) ? a : b);
+  const low = gifts.reduce((a,b) => Number(a.price) < Number(b.price) ? a : b);
+  const format = (r: InvestmentDay) => ({ day: r.day, shares: Number(r.shares).toFixed(6) });
+  return format(high).shares === format(low).shares ? null : { high: format(high), low: format(low) };
+});
 const months = computed(() => {
   type Group = {
     month: string;
     gifts: InvestmentDay[];
     total: number;
     pending: number;
+    returned: number;
     movements: NonNullable<Investment["movements"]>;
   };
   const groups = new Map<string, Group>();
   function group(month: string) {
-    if (!groups.has(month)) groups.set(month, { month, gifts: [], total: 0, pending: 0, movements: [] });
+    if (!groups.has(month)) groups.set(month, { month, gifts: [], total: 0, pending: 0, returned: 0, movements: [] });
     return groups.get(month)!;
   }
   const date = new Intl.DateTimeFormat("sv-SE", { timeZone: data.value?.timezone });
@@ -205,7 +219,10 @@ const months = computed(() => {
     const m = group(row.day.slice(0, 7));
     m.gifts.push(row);
     m.total += row.amount;
-    if (!row.published) m.pending += row.amount;
+    if (!row.published) {
+      if (row.period && row.period < data.value!.period) m.returned += row.amount;
+      else m.pending += row.amount;
+    }
   }
   for (const item of data.value?.movements ?? [])
     group(date.format(new Date(item.created)).slice(0, 7)).movements.push(item);
