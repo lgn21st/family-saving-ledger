@@ -22,8 +22,8 @@ d="M12 21v-7C5 14 3 9 3 5c6 0 9 3 9 9 0-7 3-11 10-11 0 7-4 11-10 11M6 21h12"
       <p v-else class="mt-2 font-semibold">{{ data.pending ? "等待首次买入" : data.period > 1 ? "已全部转回，等待下次赠予" : "等待第一笔赠予" }}</p>
       <p v-if="data.previousPrice && !data.paused" class="text-xs">等待下次报价</p>
       <dl class="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/70 p-3 text-xs text-slate-600">
-        <div><dt>我投入的</dt><dd class="numeric mt-1 text-sm font-semibold">{{ money(data.personal) }}</dd></div>
-        <div><dt>家人已投</dt><dd class="numeric mt-1 text-sm font-semibold">{{ money(data.family) }}</dd></div>
+        <div><dt>家人送给我</dt><dd class="numeric mt-1 text-sm font-semibold">{{ money(data.family + (data.pending - personalPending)) }}</dd></div>
+        <div><dt>我自己投入</dt><dd class="numeric mt-1 text-sm font-semibold">{{ money(data.personal + personalPending) }}</dd></div>
         <div v-if="data.profit !== null">
           <dt>{{ data.profit < 0 ? "亏了" : data.profit > 0 ? "赚了" : "不赚不亏" }}</dt>
           <dd class="numeric mt-1 text-sm font-semibold" :class="data.profit < 0 ? 'text-rose-700' : 'text-emerald-700'">
@@ -32,8 +32,7 @@ d="M12 21v-7C5 14 3 9 3 5c6 0 9 3 9 9 0-7 3-11 10-11 0 7-4 11-10 11M6 21h12"
         </div>
         <div v-else><dt>盈亏</dt><dd class="mt-1">待买入</dd></div>
       </dl>
-      <p v-if="data.personalPending" class="mt-2 text-sm">我追加了 {{ money(data.personalPending) }}，等待买入</p>
-      <p v-if="familyPending" class="mt-2 text-sm">家人另送 {{ money(familyPending) }}，等待买入</p>
+      <p v-if="data.pending" class="mt-2 text-sm">其中 {{ money(data.pending) }} 等待买入</p>
       <details class="group mt-1 text-sm">
         <summary class="flex min-h-11 cursor-pointer items-center justify-between font-semibold">
           投资明细 · 第 {{ data.period }} 期
@@ -84,7 +83,7 @@ import type { useInvestment } from "../composables/useInvestment";
 
 const { state } = defineProps<{ state: ReturnType<typeof useInvestment>["state"] }>();
 const data = computed(() => state.data);
-const familyPending = computed(() => (data.value?.pending ?? 0) - (data.value?.personalPending ?? 0));
+const personalPending = computed(() => data.value?.personalPending ?? 0);
 const price = (value: string | null) => value?.replace(/(\.\d{2}\d*?)0+$/, "$1");
 const money = (value: number) => "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const formatter = computed(() => new Intl.DateTimeFormat("zh-CN", {

@@ -75,6 +75,9 @@ it("recovers independently and distinguishes pending gifts from losses", async (
   mount();
   await userEvent.setup().click(await screen.findByText("重试投资记录"));
   expect(await screen.findByText("等待首次买入")).toBeVisible();
+  expect(screen.getByText("家人送给我").parentElement).toHaveTextContent("$5.00");
+  expect(screen.getByText("我自己投入").parentElement).toHaveTextContent("$0.00");
+  expect(screen.getByText("其中 $5.00 等待买入")).toBeVisible();
   expect(screen.queryByText("亏了")).toBeNull();
   actor.value = null;
   await flushPromises();
@@ -89,8 +92,9 @@ it("separates pending savings from gifts and keeps the closed period receipt", a
       price: "750.00", published: page.published, due: page.published }],
   }, error: null });
   mount();
-  expect(await screen.findByText("我追加了 $30.00，等待买入")).toBeVisible();
-  expect(screen.getByText("家人另送 $5.00，等待买入")).toBeVisible();
+  expect(await screen.findByText("其中 $35.00 等待买入")).toBeVisible();
+  expect(screen.getByText("家人送给我").parentElement).toHaveTextContent("$20.00");
+  expect(screen.getByText("我自己投入").parentElement).toHaveTextContent("$30.00");
   const user = userEvent.setup();
   await user.click(screen.getByText(/投资明细/));
   await user.click(screen.getByText(/追加与转回记录/));
@@ -108,4 +112,15 @@ it("keeps the new period empty after redemption without showing gift ordering hi
   await userEvent.click(screen.getByText(/投资明细/));
   expect(screen.getByText(/本期累计/)).toHaveTextContent("本期累计 $0.00");
   expect(screen.queryByText(/按赠予日排列/)).toBeNull();
+});
+
+it("keeps both totals after settlement and hides the pending reminder", async () => {
+  const { rpc, mount } = setup();
+  rpc.mockResolvedValueOnce({ data: { ...page, pending: 0, family: 20, personal: 30,
+    invested: 50, monthInvested: 50, value: 47 }, error: null });
+  mount();
+  expect((await screen.findByText("家人送给我")).parentElement).toHaveTextContent("$20.00");
+  expect(screen.getByText("我自己投入").parentElement).toHaveTextContent("$30.00");
+  expect(screen.queryByText(/其中.*等待买入/)).toBeNull();
+  expect(screen.getByText("亏了").parentElement).toHaveTextContent("$3.00");
 });
